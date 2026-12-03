@@ -57,6 +57,10 @@ case "$target_os/$target_arch" in
     install -m 0644 LICENSE NOTICE "$contents/Resources/"
     sed "s/@VERSION@/$version/g" packaging/Info.plist > "$contents/Info.plist"
     plutil -lint "$contents/Info.plist"
+    # Go signs the arm64 Mach-O at link time, before the bundle resources exist.
+    # Seal the completed bundle so its ad-hoc signature is internally valid.
+    codesign --force --sign - --identifier fr.crdf.kybervault "$scratch/KyberVault.app"
+    codesign --verify --deep --strict --verbose=2 "$scratch/KyberVault.app"
     tar -czf "dist/KyberVault-$tag-macos-$target_arch-unsigned.tar.gz" -C "$scratch" KyberVault.app
     ;;
   linux/amd64)

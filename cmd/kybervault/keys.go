@@ -101,6 +101,8 @@ func (d *desktop) showPublicKey(publicKey string) {
 	useKey.Importance = widget.HighImportance
 	content := container.NewVBox(
 		wrappingLabel(d.t("Partagez la clé publique avec les personnes qui doivent chiffrer un coffre pour vous.", "Share the public key with anyone who needs to encrypt a vault for you.")),
+		wrappingLabel(d.t("Conservez la sauvegarde de clé privée et sa phrase séparément. Testez la restauration d’un coffre avant de compter sur cette clé.",
+			"Keep the private key backup and its passphrase separately. Test restoring a vault before relying on this key.")),
 		key,
 		wrappingLabel(d.t("Empreinte de la clé · ", "Key fingerprint · ")+fingerprint),
 		container.NewHBox(copyKey, exportKey, useKey),
@@ -117,7 +119,7 @@ func (d *desktop) showPublicKey(publicKey string) {
 		}
 		popup.Hide()
 	}
-	popup.Resize(fyne.NewSize(540, 215))
+	popup.Resize(fyne.NewSize(540, 270))
 	popup.Show()
 }
 

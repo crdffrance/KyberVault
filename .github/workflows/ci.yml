@@ -20,6 +20,20 @@ env:
   CGO_ENABLED: '1'
 
 jobs:
+  dependency-review:
+    name: Review new dependencies
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+
   native:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
@@ -78,6 +92,18 @@ jobs:
           VERSION_TAG: ${{ inputs.version || format('main-{0}', github.sha) }}
         run: bash packaging/build.sh "$VERSION_TAG"
 
+      - name: Generate the dependency SBOM
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          VERSION_TAG: ${{ inputs.version || format('main-{0}', github.sha) }}
+        run: |
+          GOBIN="$RUNNER_TEMP/kybervault-tools" go install github.com/CycloneDX/cyclonedx-gomod/cmd/cyclonedx-gomod@v1.12.0
+          "$RUNNER_TEMP/kybervault-tools/cyclonedx-gomod" mod -json \
+            -output "dist/KyberVault-$VERSION_TAG.sbom.cdx.json" .
+          jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' \
+            "dist/KyberVault-$VERSION_TAG.sbom.cdx.json" >/dev/null
+
       - name: Verify the Windows executable
         if: runner.os == 'Windows'
         shell: pwsh
@@ -117,6 +143,8 @@ jobs:
           esac
           test "$(lipo -archs "$binary")" = "$arch"
           test "$("$binary" --version)" = "KyberVault $VERSION_TAG"
+          codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/KyberVault.app"
+          test "$(codesign -dv "$RUNNER_TEMP/KyberVault.app" 2>&1 | sed -n 's/^Identifier=//p')" = fr.crdf.kybervault
 
       - name: Smoke-test Linux Debian and portable packages
         if: runner.os == 'Linux'
@@ -167,6 +195,7 @@ jobs:
             "KyberVault-$TAG-macos-amd64-unsigned.tar.gz"
             "KyberVault-$TAG-macos-arm64-unsigned.tar.gz"
             "KyberVault-$TAG-windows-amd64.exe"
+            "KyberVault-$TAG.sbom.cdx.json"
             LICENSE
             NOTICE
           )
@@ -209,9 +238,9 @@ jobs:
             cat > "$RUNNER_TEMP/release-notes.md" <<EOF
           Automated development build from [main at $GITHUB_SHA]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA).
 
-          These packages are **not signed with Windows or Apple developer certificates**. GitHub build provenance is attested for every asset. Verify it with gh attestation verify FILE --repo $GITHUB_REPOSITORY and compare SHA256SUMS before use. Signed, notarized stable releases use vX.Y.Z tags.
+          These packages are **not signed with Windows or Apple developer certificates**, and macOS is not notarized. The macOS application has a valid ad-hoc bundle signature, which does not establish a developer identity or satisfy Gatekeeper. GitHub build provenance is attested for every asset. Verify it with gh attestation verify FILE --repo $GITHUB_REPOSITORY and compare SHA256SUMS before use. A CycloneDX dependency SBOM is included.
 
-          Construction automatique depuis main. Ces paquets ne sont pas signés avec des certificats Windows ou Apple. Vérifiez l'attestation de provenance et les sommes SHA-256 avant utilisation.
+          Construction automatique depuis main. Ces paquets ne sont pas signés avec des certificats Windows ou Apple, et macOS n'est pas notarisé. La signature ad hoc du bundle macOS valide son intégrité interne, mais n'identifie aucun éditeur. Vérifiez l'attestation de provenance et les sommes SHA-256 avant utilisation. Un SBOM CycloneDX est inclus.
           EOF
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
               --draft --prerelease --latest=false --title "KyberVault $TAG" \

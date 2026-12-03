@@ -32,6 +32,7 @@ func TestPassphraseEncryptionRequiresAnExactNonblankConfirmation(t *testing.T) {
 	}
 	var entries []*widget.Entry
 	var submit, closeButton *widget.Button
+	var saved *widget.Check
 	walkDialog(top, func(obj fyne.CanvasObject) {
 		switch obj := obj.(type) {
 		case *widget.Entry:
@@ -43,9 +44,13 @@ func TestPassphraseEncryptionRequiresAnExactNonblankConfirmation(t *testing.T) {
 			case d.t("Fermer", "Close"):
 				closeButton = obj
 			}
+		case *widget.Check:
+			if obj.Text == d.t("J’ai sauvegardé cette phrase", "I have saved this passphrase") {
+				saved = obj
+			}
 		}
 	})
-	if len(entries) != 2 || submit == nil || closeButton == nil {
+	if len(entries) != 2 || submit == nil || closeButton == nil || saved == nil {
 		t.Fatal("passphrase dialog did not contain both entries and actions")
 	}
 	phrase, confirm := entries[0], entries[1]
@@ -60,8 +65,16 @@ func TestPassphraseEncryptionRequiresAnExactNonblankConfirmation(t *testing.T) {
 		t.Fatal("confirmation must match the original text, including spaces")
 	}
 	confirm.SetText(phrase.Text)
+	if !submit.Disabled() {
+		t.Fatal("encryption must wait for the user to confirm the passphrase is saved")
+	}
+	saved.SetChecked(true)
 	if submit.Disabled() {
-		t.Fatal("a matching nonblank passphrase should be accepted")
+		t.Fatal("a saved matching nonblank passphrase should be accepted")
+	}
+	phrase.SetText("a different phrase")
+	if saved.Checked || !submit.Disabled() {
+		t.Fatal("changing the phrase must require a new confirmation and saved acknowledgement")
 	}
 	test.Tap(closeButton)
 	if phrase.Text != "" || confirm.Text != "" || d.job != nil {

@@ -122,6 +122,62 @@ func TestRestoreRejectsUnsafeEntriesAndCorruption(t *testing.T) {
 	})
 }
 
+func TestCorruptOrTruncatedVaultNeverPublishesFiles(t *testing.T) {
+	dir := t.TempDir()
+	ctx := context.Background()
+	source := filepath.Join(dir, "source.txt")
+	putFile(t, source, []byte("confidential test data"))
+	backup := filepath.Join(dir, "private-key.age")
+	const keyPhrase = "independent private key backup phrase"
+	const vaultPhrase = "independent vault passphrase"
+	recipient, err := GenerateIdentity(ctx, backup, keyPhrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano} {
+		t.Run(string(mode), func(t *testing.T) {
+			archive := filepath.Join(dir, string(mode)+".tar.age")
+			if err := Encrypt(ctx, EncryptRequest{
+				Sources: []string{source}, Destination: archive, Mode: mode,
+				Passphrase: vaultPhrase, Recipient: recipient,
+			}, nil); err != nil {
+				t.Fatal(err)
+			}
+			original, err := os.ReadFile(archive)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, mutation := range []struct {
+				name string
+				data []byte
+			}{
+				{name: "corrupt final byte", data: func() []byte {
+					data := bytes.Clone(original)
+					data[len(data)-1] ^= 0x80
+					return data
+				}()},
+				{name: "truncate final byte", data: original[:len(original)-1]},
+			} {
+				t.Run(mutation.name, func(t *testing.T) {
+					bad := filepath.Join(dir, string(mode)+"-"+strings.ReplaceAll(mutation.name, " ", "-")+".age")
+					putFile(t, bad, mutation.data)
+					output := bad + "-restored"
+					err := Decrypt(ctx, DecryptRequest{
+						Archive: bad, Destination: output, Passphrase: vaultPhrase,
+						IdentityFile: backup, IdentityPassphrase: keyPhrase,
+					}, nil)
+					if err == nil {
+						t.Fatal("tampered vault was accepted")
+					}
+					checkAbsent(t, output)
+					checkNoStage(t, dir)
+				})
+			}
+		})
+	}
+	checkContents(t, source, []byte("confidential test data"))
+}
+
 const testKeyPhrase = "test only key backup phrase"
 
 func ageFixture(t *testing.T, dir, name string, entries []tar.Header, corrupt bool) (archive, backup string) {

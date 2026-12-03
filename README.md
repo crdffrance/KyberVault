@@ -6,7 +6,7 @@ KyberVault encrypts files and folders in an offline desktop application. The ini
 
 ## Download
 
-Open [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) and choose a package under **Assets**. Each successful push to `main` publishes a prerelease there, with the tested Windows, macOS, and Linux builds, `SHA256SUMS`, and GitHub provenance attestations. The packages are available directly from Releases; an Actions artifact download is not required.
+Open [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) and choose a package under **Assets**. Each successful push to `main` publishes a prerelease there, with the tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations. Protected `vX.Y.Z` tags publish versioned releases with the same verification files. The packages are available directly from Releases; an Actions artifact download is not required.
 
 | System | Release asset |
 |---|---|
@@ -15,7 +15,7 @@ Open [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) and ch
 | macOS 15+, Apple Silicon | `KyberVault-main-<commit SHA>-macos-arm64-unsigned.tar.gz` |
 | Ubuntu 24.04 x64 | `KyberVault-main-<commit SHA>-linux-amd64.deb` or `.tar.gz` |
 
-These development builds are **not signed with Windows or Apple developer certificates**. Verify the SHA-256 checksums and [build provenance](packaging/README.md#automatic-main-prereleases) before use. Signed and notarized stable `vX.Y.Z` releases will appear on the same page when signing credentials are configured.
+These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
 ## Screenshots
 
@@ -42,6 +42,8 @@ Drop files and folders into the window or select them with the file pickers. Kyb
 | Parano | The hybrid private key and the passphrase generated for this vault | `.tar.age.pgp` |
 
 In **Post-quantum key** mode, select the recipient’s public key. Enable **Parano mode** there to add a layer protected by an independent passphrase. In **Passphrase** mode, enter and confirm the phrase you will use to open the vault, or let KyberVault generate one.
+
+Passphrase-only vaults do not use the post-quantum public-key mechanism. Their resistance to guessing depends on the passphrase; prefer a generated phrase. Keep the private-key backup and its passphrase separately, and test a full restore before relying on a vault. Never delete the original files until you have confirmed recovery.
 
 Use the **Keys** menu to create a post-quantum key, back up the private identity in an age file protected by its own passphrase, and share the public key. Verify the recipient’s public-key fingerprint through a trusted channel. To restore a Parano vault from a private-key backup, keep its passphrase and the vault passphrase separately.
 

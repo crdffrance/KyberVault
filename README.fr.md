@@ -6,7 +6,7 @@ KyberVault chiffre des fichiers et des dossiers dans une application de bureau e
 
 ## Télécharger
 
-Ouvrez [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) et choisissez un paquet dans **Assets**. Chaque push sur `main` dont les tests réussissent y publie une préversion avec les builds Windows, macOS et Linux, `SHA256SUMS` et des attestations de provenance GitHub. Les paquets se téléchargent directement depuis Releases, sans passer par les artefacts Actions.
+Ouvrez [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) et choisissez un paquet dans **Assets**. Chaque push sur `main` dont les tests réussissent y publie une préversion avec les builds Windows, macOS et Linux, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub. Les tags protégés `vX.Y.Z` publient des versions numérotées avec les mêmes fichiers de vérification. Les paquets se téléchargent directement depuis Releases, sans passer par les artefacts Actions.
 
 | Système | Fichier de la release |
 |---|---|
@@ -15,7 +15,7 @@ Ouvrez [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) et c
 | macOS 15+, Apple Silicon | `KyberVault-main-<SHA du commit>-macos-arm64-unsigned.tar.gz` |
 | Ubuntu 24.04 x64 | `KyberVault-main-<SHA du commit>-linux-amd64.deb` ou `.tar.gz` |
 
-Ces versions de développement ne sont **pas signées avec des certificats Windows ou Apple**. Vérifiez les sommes SHA-256 et la [provenance des builds](packaging/README.fr.md#préversions-automatiques-de-main) avant utilisation. Les versions stables `vX.Y.Z` signées et notarisées apparaîtront sur la même page lorsque les identifiants de signature seront configurés.
+Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
 
 ## Captures d’écran
 
@@ -42,6 +42,8 @@ Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les s�
 | Parano | La clé privée hybride et la phrase générée pour ce coffre | `.tar.age.pgp` |
 
 En mode **Clé post-quantique**, sélectionnez la clé publique du destinataire. Cochez **Mode Parano** dans ce mode pour ajouter une couche protégée par une phrase indépendante. En mode **Phrase secrète**, saisissez et confirmez la phrase qui servira à ouvrir le coffre, ou laissez KyberVault en générer une.
+
+Les coffres protégés par une phrase seule n'utilisent pas le mécanisme de clé publique post-quantique. Leur résistance aux essais dépend de cette phrase ; préférez une phrase générée. Conservez la sauvegarde de clé privée et sa phrase séparément, puis testez une restauration complète avant de compter sur un coffre. Ne supprimez jamais les originaux avant d'avoir confirmé leur récupération.
 
 Le menu **Clés** permet de créer une clé post-quantique, de sauvegarder l’identité privée dans un fichier age protégé par sa propre phrase et de partager sa clé publique. Vérifiez l’empreinte de la clé publique du destinataire par un canal de confiance. Pour restaurer un coffre Parano depuis une sauvegarde de clé, conservez la phrase du coffre et celle de la sauvegarde séparément.
 
