@@ -1,8 +1,35 @@
 # KyberVault
 
-[English](README.md) · [Versions](https://github.com/crdffrance/KyberVault/releases) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
+[Télécharger depuis GitHub Releases](https://github.com/crdffrance/KyberVault/releases) · [English](README.md) · [État des builds](https://github.com/crdffrance/KyberVault/actions)
 
 KyberVault chiffre des fichiers et des dossiers dans une application de bureau entièrement hors ligne. La première version cible Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64.
+
+## Télécharger
+
+Ouvrez [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) et choisissez un paquet dans **Assets**. Chaque push sur `main` dont les tests réussissent y publie une préversion avec les builds Windows, macOS et Linux, `SHA256SUMS` et des attestations de provenance GitHub. Les paquets se téléchargent directement depuis Releases, sans passer par les artefacts Actions.
+
+| Système | Fichier de la release |
+|---|---|
+| Windows 11 x64 | `KyberVault-main-<SHA du commit>-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-main-<SHA du commit>-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-main-<SHA du commit>-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-main-<SHA du commit>-linux-amd64.deb` ou `.tar.gz` |
+
+Ces versions de développement ne sont **pas signées avec des certificats Windows ou Apple**. Vérifiez les sommes SHA-256 et la [provenance des builds](packaging/README.fr.md#préversions-automatiques-de-main) avant utilisation. Les versions stables `vX.Y.Z` signées et notarisées apparaîtront sur la même page lorsque les identifiants de signature seront configurés.
+
+## Captures d’écran
+
+**Un seul espace pour les fichiers, les dossiers et les coffres.**
+
+![Accueil de KyberVault en français avec la sélection de fichiers et dossiers](docs/screenshots/home-fr.png)
+
+**Chiffrement post-quantique avec la cascade Parano facultative.**
+
+![KyberVault chiffre un fichier et un dossier avec une clé post-quantique et le mode Parano](docs/screenshots/encrypt-parano-fr.png)
+
+**Le déchiffrement apparaît automatiquement quand un coffre est sélectionné.**
+
+![KyberVault affiche le formulaire de déchiffrement pour un coffre](docs/screenshots/decrypt-fr.png)
 
 ## Utilisation
 
