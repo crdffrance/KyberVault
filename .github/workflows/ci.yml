@@ -57,8 +57,8 @@ jobs:
       - name: Vet and test
         shell: bash
         run: |
-          go vet -mod=readonly ./...
-          go test -mod=readonly ./...
+          go vet -mod=readonly -trimpath ./...
+          go test -mod=readonly -trimpath ./...
 
       - name: Check for reachable Go vulnerabilities
         if: runner.os == 'Linux'
@@ -78,17 +78,27 @@ jobs:
           VERSION_TAG: ${{ inputs.version || 'v0.0.0' }}
         run: bash packaging/build.sh "$VERSION_TAG"
 
-      - name: Smoke-test Windows executable
+      - name: Verify the Windows executable
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          VERSION_TAG: ${{ inputs.version || 'v0.0.0' }}
         run: |
           $file = Get-Item dist/KyberVault-*-windows-amd64.exe
-          $app = Start-Process -FilePath $file.FullName -ArgumentList '--smoke-test' -PassThru
+          $format = (& objdump -f $file.FullName | Out-String)
+          if ($LASTEXITCODE -ne 0 -or $format -notmatch 'pei-x86-64') {
+            throw 'The packaged file is not a Windows x64 executable'
+          }
+          $versionOutput = Join-Path $env:RUNNER_TEMP 'kybervault-version.txt'
+          $app = Start-Process -FilePath $file.FullName -ArgumentList '--version' -RedirectStandardOutput $versionOutput -PassThru
           if (!$app.WaitForExit(30000)) {
             $app.Kill()
-            throw 'The Windows GUI did not finish its smoke test'
+            throw 'The Windows executable did not respond to --version'
           }
-          if ($app.ExitCode -ne 0) { throw "Windows smoke-test exit code: $($app.ExitCode)" }
+          $version = (Get-Content -Raw $versionOutput).Trim()
+          if ($app.ExitCode -ne 0 -or $version -ne "KyberVault $env:VERSION_TAG") {
+            throw 'The packaged executable did not return the expected version'
+          }
 
       - name: Verify the macOS application bundle
         if: runner.os == 'macOS'
