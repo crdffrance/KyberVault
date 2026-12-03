@@ -90,12 +90,23 @@ jobs:
           }
           if ($app.ExitCode -ne 0) { throw "Windows smoke-test exit code: $($app.ExitCode)" }
 
-      - name: Smoke-test macOS application bundle
+      - name: Verify the macOS application bundle
         if: runner.os == 'macOS'
         shell: bash
+        env:
+          VERSION_TAG: ${{ inputs.version || 'v0.0.0' }}
         run: |
           tar -xzf dist/*-unsigned.tar.gz -C "$RUNNER_TEMP"
-          "$RUNNER_TEMP/KyberVault.app/Contents/MacOS/kybervault" --smoke-test
+          app="$RUNNER_TEMP/KyberVault.app/Contents"
+          binary="$app/MacOS/kybervault"
+          plutil -lint "$app/Info.plist"
+          case "$RUNNER_ARCH" in
+            ARM64) arch=arm64 ;;
+            X64) arch=x86_64 ;;
+            *) exit 1 ;;
+          esac
+          test "$(lipo -archs "$binary")" = "$arch"
+          test "$("$binary" --version)" = "KyberVault $VERSION_TAG"
 
       - name: Smoke-test Linux Debian and portable packages
         if: runner.os == 'Linux'
