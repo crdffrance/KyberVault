@@ -4,17 +4,18 @@ KyberVault chiffre des fichiers et des dossiers dans une interface de bureau, en
 
 ## Utilisation
 
-Dans **Chiffrer**, déposez un lot de fichiers et de dossiers dans la fenêtre ou ajoutez-les avec les sélecteurs. Choisissez le mode de protection, le dossier de destination et le nom du coffre. Le coffre contient l’arborescence et les dossiers vides.
+Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Le coffre préserve l’arborescence et les dossiers vides.
 
 | Mode | Ce qu’il faut pour ouvrir le coffre | Format |
 |---|---|---|
-| Phrase secrète | La phrase, protégée par scrypt | `.tar.age` |
 | Clé post-quantique | La clé privée age hybride ML-KEM-768 + X25519 | `.tar.age` |
 | Parano | La clé privée hybride et la phrase générée pour ce coffre | `.tar.age.pgp` |
 
+Le chiffrement utilise automatiquement la clé post-quantique du destinataire. Cochez **Mode Parano** pour ajouter la couche protégée par une phrase indépendante.
+
 Le menu **Clés** permet de créer une clé post-quantique, de sauvegarder l’identité privée dans un fichier age protégé par sa propre phrase et de partager sa clé publique. Vérifiez l’empreinte de la clé publique du destinataire par un canal de confiance. Pour restaurer un coffre Parano depuis une sauvegarde de clé, conservez la phrase du coffre et celle de la sauvegarde séparément.
 
-Dans l’onglet de déchiffrement, ouvrez un coffre. KyberVault reconnaît son en-tête, demande les secrets nécessaires et restaure le contenu dans un nouveau dossier.
+Pour restaurer, ouvrez un coffre seul. KyberVault vérifie son en-tête et demande les secrets nécessaires. Le contenu est restauré dans un nouveau dossier. Les anciens coffres protégés par une phrase secrète peuvent aussi être ouverts.
 
 ## Formats
 
@@ -26,7 +27,7 @@ Le modèle de menace couvre la copie et l’altération du coffre. L’appareil,
 
 ## Développer
 
-Avec Go 1.27.4 et la chaîne C de votre plateforme prête pour [Fyne](https://docs.fyne.io/started/quick/), lancez :
+Avec Go 1.27.4 et la chaîne C de votre plateforme prête pour Fyne, les commandes suivantes exécutent les tests puis lancent l’application. [Prérequis de Fyne](https://docs.fyne.io/started/quick/)
 
 ```sh
 go test -mod=readonly ./...

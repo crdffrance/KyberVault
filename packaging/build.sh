@@ -61,7 +61,7 @@ case "$target_os/$target_arch" in
     go build -mod=readonly -trimpath -ldflags "$linker_flags" \
       -o "$package/usr/bin/kybervault" ./cmd/kybervault
     install -D -m 0644 packaging/kybervault.desktop "$package/usr/share/applications/kybervault.desktop"
-    install -D -m 0644 packaging/kybervault.png "$package/usr/share/icons/hicolor/512x512/apps/kybervault.png"
+    install -D -m 0644 cmd/kybervault/assets/logo.png "$package/usr/share/icons/hicolor/512x512/apps/kybervault.png"
     install -D -m 0644 LICENSE "$package/usr/share/doc/kybervault/copyright"
     install -m 0644 NOTICE "$package/usr/share/doc/kybervault/NOTICE"
     sed "s/@VERSION@/$version/g" packaging/debian.control > "$package/DEBIAN/control"
