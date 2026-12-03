@@ -1,6 +1,6 @@
 # KyberVault
 
-[English](README.md) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
+[English](README.md) · [Versions](https://github.com/crdffrance/KyberVault/releases) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
 
 KyberVault chiffre des fichiers et des dossiers dans une application de bureau entièrement hors ligne. La première version cible Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64.
 

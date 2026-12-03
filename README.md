@@ -1,6 +1,6 @@
 # KyberVault
 
-[Français](README.fr.md) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
+[Français](README.fr.md) · [Releases](https://github.com/crdffrance/KyberVault/releases) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
 
 KyberVault encrypts files and folders in an offline desktop application. The initial targets are Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64.
 

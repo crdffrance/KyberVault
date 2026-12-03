@@ -4,7 +4,7 @@
 
 ## Construire les paquets
 
-La CI compile et teste les paquets destinés à Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64. Les paquets de test dans GitHub Actions portent la version `v0.0.0`.
+La CI compile et teste les paquets destinés à Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64. Les compilations de pull request et de `main` portent `main-<SHA complet du commit>` dans le nom des fichiers et la version de l’application. Les métadonnées des paquets natifs utilisent `0.0.0` pour ces préversions.
 
 Pour produire les mêmes paquets en local, installer Go 1.27.4 et la chaîne C de Fyne pour le système cible, puis lancer cette commande depuis la racine du dépôt. [Prérequis de Fyne](https://docs.fyne.io/started/quick/)
 
@@ -15,6 +15,14 @@ bash packaging/build.sh v0.0.0
 Sous Windows, utiliser le Bash de MSYS2 UCRT64 avec `mingw-w64-ucrt-x86_64-gcc` et `mingw-w64-ucrt-x86_64-binutils` et rendre Go accessible sur le `PATH`.
 
 Le dossier `dist/` contient un `.exe` sous Windows, une application `.app` dans une archive `.tar.gz` sous macOS, ou un `.deb` et une archive portable `.tar.gz` sous Linux. Pour une version stable, la chaîne de publication signe le `.exe` et transforme chaque `.app` en `.dmg` signé et notarisé.
+
+## Préversions automatiques de main
+
+Chaque push sur `main` lance les quatre compilations natives de la CI. Après validation de tous les contrôles, le même workflow publie une préversion GitHub étiquetée `main-<SHA complet du commit>` avec les paquets testés, `SHA256SUMS` et des attestations de provenance signées par GitHub. Il vérifie la liste complète des fichiers et chaque empreinte SHA-256 téléversée avant publication. Les releases publiées sont immuables dans les réglages du dépôt.
+
+Ces paquets de développement ne possèdent **pas** de signature Windows Authenticode ou Apple Developer ID. Ils sont marqués comme préversions et les fichiers macOS portent `unsigned` dans leur nom. Un tag protégé `vX.Y.Z` produit une version stable signée et notarisée une fois les identifiants de signature configurés. [Préversions](https://github.com/crdffrance/KyberVault/releases)
+
+Pour vérifier un paquet de développement téléchargé, exécuter `sha256sum --check SHA256SUMS` et `gh attestation verify FICHIER --repo crdffrance/KyberVault --signer-workflow crdffrance/KyberVault/.github/workflows/ci.yml --source-ref refs/heads/main`.
 
 ## Publier une version
 
@@ -30,7 +38,7 @@ Le workflow **Signed release** vérifie les paramètres de signature avant de co
 
 ## Réglages du dépôt
 
-- Protéger `main` et rendre les quatre vérifications CI obligatoires. Activer deux rulesets de dépôt qui ciblent `v*`. Le premier réserve la création des tags aux responsables de publication. Le second interdit leur modification et leur suppression. Laisser la liste des exceptions de ce second ruleset vide.
+- Protéger `main` et rendre les quatre vérifications CI obligatoires. Activer l’immuabilité des releases. Activer deux rulesets de dépôt qui ciblent `v*`. Le premier réserve la création des tags aux responsables de publication. Le second interdit leur modification et leur suppression. Laisser la liste des exceptions de ce second ruleset vide.
 - Créer les environnements GitHub `release-windows`, `release-macos` et `release`. Limiter chacun aux tags `v*`. Les workflows de pull request et de test utilisent un jeton de lecture et ne font appel à aucun de ces environnements.
 - Avant de créer le tag `vX.Y.Z` à partir de `main`, vérifier la récupération d’un coffre sur les systèmes cibles et les contrôles d’interface qui nécessitent un poste de travail. Le workflow vérifie le tag protégé et l’appartenance du commit à l’historique de `main`, puis construit et teste les paquets sur des runners natifs.
 
