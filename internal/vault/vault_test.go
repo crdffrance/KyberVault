@@ -1,0 +1,276 @@
+package vault
+
+import (
+	"archive/tar"
+	"bytes"
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"filippo.io/age"
+)
+
+func TestRoundTripMixedSelection(t *testing.T) {
+	dir := t.TempDir()
+	ctx := context.Background()
+	source := filepath.Join(dir, "Images")
+	if err := os.MkdirAll(filepath.Join(source, "Vide"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	large := bytes.Repeat([]byte{0, 5, 147, 255}, 260_000)
+	image := filepath.Join(source, "été.bin")
+	putFile(t, image, large)
+	note := filepath.Join(dir, "note.txt")
+	putFile(t, note, []byte("KyberVault"))
+
+	const archivePhrase = "parole de test destinée au coffre"
+	const backupPhrase = "autre parole réservée à cette clé"
+	backup := filepath.Join(dir, "Identite.age")
+	recipient, err := GenerateIdentity(ctx, backup, backupPhrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano} {
+		t.Run(string(mode), func(t *testing.T) {
+			// A misleading extension must not influence mode recognition.
+			archive := filepath.Join(dir, string(mode)+".bin")
+			req := EncryptRequest{
+				Sources: []string{image, source, note, note}, Destination: archive,
+				Mode: mode, Passphrase: archivePhrase, Recipient: recipient,
+			}
+			if err := Encrypt(ctx, req, nil); err != nil {
+				t.Fatal(err)
+			}
+			gotMode, err := Inspect(archive)
+			if err != nil || mode != gotMode {
+				t.Fatalf("inspect got %q with %v, want %q", gotMode, err, mode)
+			}
+			destination := filepath.Join(dir, "restored-"+string(mode))
+			restore := DecryptRequest{
+				Archive: archive, Destination: destination, Passphrase: archivePhrase,
+				IdentityFile: backup, IdentityPassphrase: backupPhrase,
+			}
+			if err := Decrypt(ctx, restore, nil); err != nil {
+				t.Fatal(err)
+			}
+			checkContents(t, filepath.Join(destination, "Images", "été.bin"), large)
+			checkContents(t, filepath.Join(destination, "note.txt"), []byte("KyberVault"))
+			if info, err := os.Stat(filepath.Join(destination, "Images", "Vide")); err != nil || !info.IsDir() {
+				t.Fatalf("empty folder was not restored: %v", err)
+			}
+			checkAbsent(t, filepath.Join(destination, "été.bin"))
+			checkContents(t, image, large)
+
+			if mode == ModeParano {
+				restore.Destination = filepath.Join(dir, "missing-key")
+				restore.IdentityFile = ""
+				if err := Decrypt(ctx, restore, nil); err == nil {
+					t.Fatal("Parano accepted only its phrase")
+				}
+				checkAbsent(t, restore.Destination)
+				restore.Destination = filepath.Join(dir, "missing-phrase")
+				restore.IdentityFile = backup
+				restore.Passphrase = ""
+				if err := Decrypt(ctx, restore, nil); err == nil {
+					t.Fatal("Parano accepted only its key")
+				}
+				checkAbsent(t, restore.Destination)
+				restore.Destination = filepath.Join(dir, "incorrect-phrase")
+				restore.Passphrase = "wrong"
+				if err := Decrypt(ctx, restore, nil); err == nil {
+					t.Fatal("Parano accepted an incorrect phrase")
+				}
+				checkAbsent(t, restore.Destination)
+			}
+		})
+	}
+}
+
+func TestRestoreRejectsUnsafeEntriesAndCorruption(t *testing.T) {
+	dir := t.TempDir()
+	ctx := context.Background()
+	for name, entries := range map[string][]tar.Header{
+		"traversal": {{Name: "../outside", Typeflag: tar.TypeReg}},
+		"symlink":   {{Name: "alias", Typeflag: tar.TypeSymlink, Linkname: "file"}},
+		"collision": {{Name: "Photo", Typeflag: tar.TypeReg}, {Name: "photo", Typeflag: tar.TypeReg}},
+		"parent":    {{Name: "Docs/1", Typeflag: tar.TypeReg}, {Name: "docs/2", Typeflag: tar.TypeReg}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			archive, backup := ageFixture(t, dir, name, entries, false)
+			restore := DecryptRequest{Archive: archive, Destination: filepath.Join(dir, name), IdentityFile: backup, IdentityPassphrase: testKeyPhrase}
+			if err := Decrypt(ctx, restore, nil); err == nil {
+				t.Fatal("invalid archive was restored")
+			}
+			checkAbsent(t, restore.Destination)
+			checkAbsent(t, filepath.Join(dir, "outside"))
+			checkNoStage(t, dir)
+		})
+	}
+	t.Run("corrupt tag", func(t *testing.T) {
+		archive, backup := ageFixture(t, dir, "tag", []tar.Header{{Name: "data", Typeflag: tar.TypeReg}}, true)
+		restore := DecryptRequest{Archive: archive, Destination: filepath.Join(dir, "tag"), IdentityFile: backup, IdentityPassphrase: testKeyPhrase}
+		if err := Decrypt(ctx, restore, nil); err == nil {
+			t.Fatal("archive with an altered tag was restored")
+		}
+		checkAbsent(t, restore.Destination)
+		checkNoStage(t, dir)
+	})
+}
+
+const testKeyPhrase = "test only key backup phrase"
+
+func ageFixture(t *testing.T, dir, name string, entries []tar.Header, corrupt bool) (archive, backup string) {
+	t.Helper()
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Lower work factor only for these test fixtures.
+	recipient, err := age.NewScryptRecipient(testKeyPhrase)
+	if err != nil {
+		t.Fatal(err)
+	}
+	recipient.SetWorkFactor(10)
+	var identityData bytes.Buffer
+	writer, err := age.Encrypt(&identityData, recipient)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Write([]byte(identity.String() + "\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	backup = filepath.Join(dir, name+"-key.age")
+	putFile(t, backup, identityData.Bytes())
+
+	var data bytes.Buffer
+	writer, err = age.Encrypt(&data, identity.Recipient())
+	if err != nil {
+		t.Fatal(err)
+	}
+	tarWriter := tar.NewWriter(writer)
+	for _, header := range entries {
+		if err := tarWriter.WriteHeader(&header); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := tarWriter.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if corrupt {
+		data.Bytes()[data.Len()-1] ^= 0x80
+	}
+	archive = filepath.Join(dir, name+".tar.age")
+	putFile(t, archive, data.Bytes())
+	return archive, backup
+}
+
+func TestPublicationIsExclusiveAndCancellationLeavesNoOutput(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "fichier")
+	putFile(t, file, []byte("source"))
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	destination := filepath.Join(dir, "coffre.tar.age")
+	request := EncryptRequest{Sources: []string{file}, Destination: destination, Mode: ModeHybrid, Recipient: identity.Recipient().String()}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	err = Encrypt(ctx, request, func(progress Progress) {
+		if progress.Phase == "verify" {
+			cancel()
+		}
+	})
+	cancel()
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("want cancellation, got %v", err)
+	}
+	checkAbsent(t, destination)
+	checkNoStage(t, dir)
+
+	err = Encrypt(context.Background(), request, func(progress Progress) {
+		if progress.Phase == "verify" {
+			putFile(t, destination, []byte("unrelated"))
+		}
+	})
+	if !errors.Is(err, fs.ErrExist) {
+		t.Fatalf("want destination collision, got %v", err)
+	}
+	checkContents(t, destination, []byte("unrelated"))
+	checkNoStage(t, dir)
+}
+
+func TestPassphraseWordlist(t *testing.T) {
+	seen := make(map[string]bool)
+	for index := 1; index < len(wordEntries); index += 2 {
+		seen[wordEntries[index]] = true
+	}
+	if len(seen) != wordCount {
+		t.Fatalf("word list has %d distinct items, want %d", len(seen), wordCount)
+	}
+	phrase, err := GeneratePassphrase()
+	if err != nil || len(strings.Fields(phrase)) != passphraseWords {
+		t.Fatalf("invalid passphrase: %v", err)
+	}
+	for _, word := range strings.Fields(phrase) {
+		if !seen[word] {
+			t.Fatal("word outside dictionary")
+		}
+	}
+}
+
+func FuzzArchivePaths(f *testing.F) {
+	for _, name := range []string{"photos/été.png", "../data", "config/NUL.txt", "foo\\bar", "/absolute", "folder/"} {
+		f.Add(name, true)
+	}
+	f.Fuzz(func(t *testing.T, name string, isDir bool) {
+		if len(name) > 4096 {
+			t.Skip()
+		}
+		clean, err := archivePath(name, isDir)
+		if err == nil && (!fs.ValidPath(clean) || clean == "." || strings.ContainsAny(clean, "\\:")) {
+			t.Fatal("accepted a non-portable path")
+		}
+	})
+}
+
+func putFile(t *testing.T, name string, data []byte) {
+	t.Helper()
+	if err := os.WriteFile(name, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func checkContents(t *testing.T, name string, want []byte) {
+	t.Helper()
+	got, err := os.ReadFile(name)
+	if err != nil || !bytes.Equal(got, want) {
+		t.Fatalf("unexpected contents at %q: length %d, error %v", name, len(got), err)
+	}
+}
+
+func checkAbsent(t *testing.T, name string) {
+	t.Helper()
+	if _, err := os.Lstat(name); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("expected %q to be absent, got %v", name, err)
+	}
+}
+
+func checkNoStage(t *testing.T, dir string) {
+	t.Helper()
+	matches, err := filepath.Glob(filepath.Join(dir, ".kybervault-*"))
+	if err != nil || len(matches) != 0 {
+		t.Fatalf("unexpected temporary entries %v, error %v", matches, err)
+	}
+}

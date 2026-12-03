@@ -1,0 +1,48 @@
+# Construction et publication
+
+La CI compile et teste les paquets pour Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64. La version utilisée pour les artefacts ordinaires d’Actions est `v0.0.0`. Pour produire les mêmes paquets en local, lancer `bash packaging/build.sh v0.0.0` sur le système cible avec Go 1.27.4 et les [outils de compilation de Fyne](https://docs.fyne.io/started/quick/). Sous Windows, utiliser le Bash de MSYS2 UCRT64 avec `mingw-w64-ucrt-x86_64-gcc` et `mingw-w64-ucrt-x86_64-binutils` et rendre Go accessible sur le `PATH`. Les résultats se trouvent dans `dist/`.
+
+## Réglages du dépôt
+
+- Protéger `main` et rendre les quatre vérifications CI obligatoires. Activer deux rulesets de dépôt qui ciblent `v*`. Le premier réserve la création des tags aux responsables de publication. Le second interdit leur modification et leur suppression. Laisser la liste des exceptions de ce second ruleset vide.
+- Créer les environnements GitHub `release-windows`, `release-macos` et `release`. Limiter chacun aux tags `v*`. Les workflows de pull request et de test utilisent un jeton de lecture et ne font appel à aucun de ces environnements.
+- Avant de créer le tag `vX.Y.Z` à partir de `main`, vérifier la récupération d’un coffre sur les systèmes cibles et les contrôles d’interface qui nécessitent un poste de travail. Le workflow vérifie le tag protégé et l’appartenance du commit à l’historique de `main`, puis construit et teste les paquets sur des runners natifs.
+
+## Signature Windows
+
+Configurer [Azure Artifact Signing avec un profil Public Trust](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart). Pour l’application Microsoft Entra, autoriser le sujet OIDC `repo:crdffrance/KyberVault:environment:release-windows` et donner à cette identité le rôle **Artifact Signing Certificate Profile Signer** sur le profil utilisé. Stocker ces paramètres dans les variables de `release-windows`.
+
+| Variable | Valeur |
+|---|---|
+| `AZURE_CLIENT_ID` | ID de l’application Microsoft Entra |
+| `AZURE_TENANT_ID` | ID du locataire Microsoft Entra |
+| `AZURE_SUBSCRIPTION_ID` | ID de l’abonnement Azure |
+| `AZURE_SIGNING_ENDPOINT` | URL régionale du compte Artifact Signing |
+| `AZURE_SIGNING_ACCOUNT` | Nom du compte Artifact Signing |
+| `AZURE_SIGNING_PROFILE` | Nom du profil de certificat Public Trust |
+
+Le workflow vérifie ensuite la signature Authenticode et la présence du certificat d’horodatage. [Intégration GitHub et OIDC](https://github.com/Azure/artifact-signing-action)
+
+## Signature macOS
+
+Obtenir un certificat [Developer ID Application](https://developer.apple.com/developer-id/) et une clé API App Store Connect par équipe utilisable avec la notarisation. Configurer `release-macos` avec les variables et secrets suivants.
+
+| Type | Nom | Valeur |
+|---|---|---|
+| Secret | `APPLE_CERT_P12_BASE64` | Export `.p12` du certificat et de la clé privée, encodé en Base64 sur une ligne |
+| Secret | `APPLE_CERT_PASSWORD` | Mot de passe du fichier `.p12` |
+| Variable | `APPLE_SIGN_IDENTITY` | Empreinte SHA-1 du certificat Developer ID Application affichée par `security find-identity -v -p codesigning` |
+| Secret | `APPLE_NOTARY_KEY_BASE64` | Clé App Store Connect `.p8`, encodée en Base64 sur une ligne |
+| Variable | `APPLE_NOTARY_KEY_ID` | Identifiant de la clé App Store Connect |
+| Variable | `APPLE_NOTARY_ISSUER_ID` | Identifiant de l’émetteur App Store Connect |
+
+Le trousseau temporaire sert à signer l’application avec le Hardened Runtime et à signer le DMG. Le workflow vérifie ensuite le ticket de notarisation agrafé au DMG et l’évaluation Gatekeeper. [Notarisation Apple](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)
+
+## Vérification d’une version
+
+Le workflow génère `SHA256SUMS` et les attestations GitHub après signature. Il publie la version lorsque les cinq paquets, la licence et le fichier `NOTICE` sont présents dans le brouillon. Une relance peut reprendre l’envoi de ces mêmes fichiers tant que la version est en brouillon. Une version publiée se remplace par un nouveau tag de version.
+
+```sh
+sha256sum --check SHA256SUMS
+gh attestation verify KyberVault-vX.Y.Z-linux-amd64.deb --repo crdffrance/KyberVault
+```

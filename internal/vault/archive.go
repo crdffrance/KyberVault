@@ -1,0 +1,212 @@
+package vault
+
+import (
+	"archive/tar"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"math"
+	"os"
+	"path"
+	"path/filepath"
+	"strings"
+)
+
+func walkSources(ctx context.Context, sources []source, visit func(*os.Root, string, string, fs.FileInfo) error) error {
+	names := make(archiveNames)
+	for _, source := range sources {
+		if err := walkSource(ctx, source, func(root *os.Root, relative, name string, info fs.FileInfo) error {
+			if err := names.add(name, info.IsDir()); err != nil {
+				return err
+			}
+			return visit(root, relative, name, info)
+		}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func walkSource(ctx context.Context, source source, visit func(*os.Root, string, string, fs.FileInfo) error) error {
+	base := filepath.Base(source.path)
+	rootPath, relative := filepath.Dir(source.path), base
+	if source.info.IsDir() {
+		rootPath, relative = source.path, "."
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(rootPath)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	info, err := root.Lstat(relative)
+	if err != nil {
+		return err
+	}
+	if !os.SameFile(info, source.info) {
+		return fmt.Errorf("l’élément sélectionné a changé : %q", source.path)
+	}
+	if !source.info.IsDir() {
+		return visit(root, relative, base, info)
+	}
+
+	return fs.WalkDir(root.FS(), ".", func(name string, _ fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		relative := filepath.FromSlash(name)
+		info, err := root.Lstat(relative)
+		if err != nil {
+			return err
+		}
+		if err := supportedSource(info); err != nil {
+			return fmt.Errorf("%q : %w", path.Join(base, name), err)
+		}
+		archiveName, err := archivePath(path.Join(base, name), info.IsDir())
+		if err != nil {
+			return err
+		}
+		return visit(root, relative, archiveName, info)
+	})
+}
+
+func sourceSize(ctx context.Context, sources []source) (int64, error) {
+	var total int64
+	err := walkSources(ctx, sources, func(_ *os.Root, _, _ string, info fs.FileInfo) error {
+		if info.Mode().IsRegular() {
+			if info.Size() > math.MaxInt64-total {
+				return errors.New("le lot est trop volumineux")
+			}
+			total += info.Size()
+		}
+		return nil
+	})
+	return total, err
+}
+
+func writeTar(ctx context.Context, writer io.Writer, sources []source, progress *meter) error {
+	archive := tar.NewWriter(writer)
+	err := walkSources(ctx, sources, func(root *os.Root, relative, name string, info fs.FileInfo) error {
+		if info.IsDir() {
+			return archive.WriteHeader(&tar.Header{Name: name + "/", Mode: 0o700, Typeflag: tar.TypeDir, Format: tar.FormatPAX})
+		}
+		return writeTarFile(archive, root, relative, name, info, progress)
+	})
+	if err != nil {
+		return err
+	}
+	return archive.Close()
+}
+
+func writeTarFile(archive *tar.Writer, root *os.Root, relative, name string, info fs.FileInfo, progress *meter) error {
+	file, err := openRegular(root, relative, info)
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	header := &tar.Header{
+		Name: name, Mode: 0o600, Size: info.Size(), Typeflag: tar.TypeReg, Format: tar.FormatPAX,
+	}
+	if err := archive.WriteHeader(header); err != nil {
+		return err
+	}
+	counted := progress.reader(file)
+	size, err := io.Copy(archive, counted)
+	if err != nil {
+		return err
+	}
+	current, err := file.Stat()
+	if err != nil {
+		return err
+	}
+	if size != info.Size() || !current.ModTime().Equal(info.ModTime()) {
+		return fmt.Errorf("le fichier a changé pendant le chiffrement : %q", name)
+	}
+	return nil
+}
+
+func unpackTar(ctx context.Context, input io.Reader, destination *os.Root) error {
+	archive := tar.NewReader(input)
+	names := make(archiveNames)
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		header, err := archive.Next()
+		if err == io.EOF {
+			if len(names) == 0 {
+				return errors.New("ce coffre ne contient aucun fichier ni dossier")
+			}
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := unpackEntry(archive, header, names, destination); err != nil {
+			return err
+		}
+	}
+}
+
+func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, destination *os.Root) error {
+	directory := header.Typeflag == tar.TypeDir
+	if !directory && header.Typeflag != tar.TypeReg {
+		return fmt.Errorf("type de fichier interdit dans le coffre : %q", header.Name)
+	}
+	for attribute := range header.PAXRecords {
+		if strings.HasPrefix(attribute, "GNU.sparse.") {
+			return errors.New("les fichiers TAR creux ne sont pas pris en charge")
+		}
+	}
+	name, err := archivePath(header.Name, directory)
+	if err != nil {
+		return err
+	}
+	if err := names.add(name, directory); err != nil {
+		return err
+	}
+	relative := filepath.FromSlash(name)
+	if directory {
+		return destination.MkdirAll(relative, 0o700)
+	}
+	if err := destination.MkdirAll(filepath.Dir(relative), 0o700); err != nil {
+		return err
+	}
+	file, err := destination.OpenFile(relative, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	_, copyErr := io.Copy(file, archive)
+	if copyErr == nil {
+		copyErr = file.Sync()
+	}
+	return errors.Join(copyErr, file.Close())
+}
+
+// TAR can end before the enclosing authentication tag. Continue reading the
+// decrypted stream and only accept zero padding after the TAR end markers.
+func verifyArchiveEnd(reader io.Reader) error {
+	var block [32 * 1024]byte
+	for {
+		n, err := reader.Read(block[:])
+		for _, value := range block[:n] {
+			if value != 0 {
+				return errors.New("données supplémentaires après la fin du TAR")
+			}
+		}
+		if err == io.EOF {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+	}
+}

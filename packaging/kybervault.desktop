@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=KyberVault
+Comment=Encrypt files and folders offline
+Comment[fr]=Chiffrer des fichiers et des dossiers hors ligne
+Exec=kybervault
+Icon=kybervault
+Terminal=false
+Categories=Utility;Security;
