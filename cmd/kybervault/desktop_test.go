@@ -39,7 +39,7 @@ func TestValidOutputName(t *testing.T) {
 func TestRestoreParanoAllowsExistingCredentialCombinations(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)
-	d := newDesktop(app.NewWindow("KyberVault"))
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
 	r := d.restore
 	r.mode = vault.ModeParano
 	r.archive = "coffre.tar.age.pgp"
@@ -72,7 +72,7 @@ func TestWritePublicKeyNeverReplacesDestination(t *testing.T) {
 func TestWorkspaceRoutesFilesAndCoffres(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)
-	d := newDesktop(app.NewWindow("KyberVault"))
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
 	if !d.chrome.intro.Visible() || d.encrypt.action.Visible() || d.restore.action.Visible() {
 		t.Fatal("an empty workspace should show only the input controls")
 	}
@@ -165,7 +165,7 @@ func TestWorkspaceRoutesFilesAndCoffres(t *testing.T) {
 func TestRemovingLastSourceClearsFeedback(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)
-	d := newDesktop(app.NewWindow("KyberVault"))
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
 	file := writeSelectionFile(t, filepath.Join(t.TempDir(), "document.txt"), nil)
 	d.acceptSelection([]string{file})
 	d.statusBox.Show()

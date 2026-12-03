@@ -13,7 +13,7 @@ import (
 func TestPassphraseEncryptionRequiresAnExactNonblankConfirmation(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)
-	d := newDesktop(app.NewWindow("KyberVault"))
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
 	file := writeSelectionFile(t, filepath.Join(t.TempDir(), "document.txt"), nil)
 	d.acceptSelection([]string{file})
 	e := d.encrypt

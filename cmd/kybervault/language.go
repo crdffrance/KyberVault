@@ -52,7 +52,9 @@ func (d *desktop) changeLanguage(value uiLanguage) {
 	if d.job != nil || d.window.Canvas().Overlays().Top() != nil {
 		return
 	}
-	fyne.CurrentApp().Preferences().SetString(languagePreference, string(value))
+	if d.preferences != nil {
+		d.preferences.SetString(languagePreference, string(value))
+	}
 	if d.language == value {
 		return
 	}

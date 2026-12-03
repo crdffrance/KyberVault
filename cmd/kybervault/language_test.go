@@ -30,7 +30,7 @@ func TestChangingLanguageKeepsSelectionAndTranslatesRestore(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)
 	app.Preferences().SetString(languagePreference, "fr")
-	d := newDesktop(app.NewWindow("KyberVault"))
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
 	dir := t.TempDir()
 	source := writeSelectionFile(t, filepath.Join(dir, "document.txt"), nil)
 	d.acceptSelection([]string{source})

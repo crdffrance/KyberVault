@@ -45,7 +45,11 @@ func main() {
 	a.Settings().SetTheme(vaultTheme{Theme: theme.DefaultTheme()})
 	a.SetIcon(brandLogo)
 	w := a.NewWindow("KyberVault")
-	d := newDesktop(w)
+	var prefs fyne.Preferences
+	if !*smokeTest {
+		prefs = a.Preferences()
+	}
+	d := newDesktop(w, prefs)
 	w.Resize(fyne.NewSize(720, 600))
 	if flag.NArg() != 0 && !*smokeTest {
 		d.acceptSelection(flag.Args())
@@ -66,6 +70,7 @@ func main() {
 
 type desktop struct {
 	window        fyne.Window
+	preferences   fyne.Preferences
 	language      uiLanguage
 	encrypt       *encryptView
 	restore       *restoreView
@@ -84,13 +89,15 @@ type operation struct {
 	cancel context.CancelFunc
 }
 
-func newDesktop(w fyne.Window) *desktop {
+func newDesktop(w fyne.Window, prefs fyne.Preferences) *desktop {
+	var language string
+	if prefs != nil {
+		language = prefs.String(languagePreference)
+	}
 	d := &desktop{
-		window: w,
-		language: preferredLanguage(
-			fyne.CurrentApp().Preferences().String(languagePreference),
-			currentHostLanguage(),
-		),
+		window:      w,
+		preferences: prefs,
+		language:    preferredLanguage(language, currentHostLanguage()),
 	}
 	d.buildWorkspace()
 	w.SetOnDropped(d.onDrop)
