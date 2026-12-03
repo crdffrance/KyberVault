@@ -1,0 +1,136 @@
+package main
+
+import (
+	_ "embed"
+
+	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/layout"
+	"fyne.io/fyne/v2/theme"
+	"fyne.io/fyne/v2/widget"
+)
+
+//go:embed assets/logo.png
+var logoImage []byte
+
+var brandLogo = fyne.NewStaticResource("kybervault.png", logoImage)
+
+type workspaceChrome struct {
+	intro        fyne.CanvasObject
+	landingSpace [2]fyne.CanvasObject
+	file         *widget.Button
+	folder       *widget.Button
+	clear        *widget.Button
+	inputError   *widget.RichText
+	viewport     *container.Scroll
+	operationUI  *fyne.Container
+}
+
+func newWorkspaceChrome(d *desktop) *workspaceChrome {
+	c := &workspaceChrome{}
+	c.file = widget.NewButtonWithIcon("Choisir un fichier", theme.FileIcon(), d.chooseFile)
+	c.folder = widget.NewButtonWithIcon("Ajouter un dossier", theme.FolderIcon(), d.chooseFolder)
+	c.clear = widget.NewButton("Tout retirer", d.clearSelection)
+	c.clear.Importance = widget.LowImportance
+	c.inputError = widget.NewRichText(&widget.TextSegment{
+		Style: widget.RichTextStyle{ColorName: theme.ColorNameError},
+	})
+	c.inputError.Wrapping = fyne.TextWrapWord
+	c.inputError.Hide()
+
+	icon := widget.NewIcon(theme.FolderOpenIcon())
+	title := workspaceHeading("Déposez des fichiers, dossiers ou coffres")
+	title.Alignment = fyne.TextAlignCenter
+	c.intro = workspaceInset(15, 5, 6, 6, container.NewVBox(
+		container.NewCenter(container.NewGridWrap(fyne.NewSize(46, 46), icon)),
+		title,
+	))
+	inputs := container.NewVBox(
+		c.intro,
+		container.NewCenter(container.NewHBox(c.file, c.folder, c.clear)),
+		d.encrypt.selection,
+		d.restore.selection,
+		c.inputError,
+	)
+	sourcePanel := vaultCard("", workspaceInset(12, 12, 12, 12, inputs))
+	c.operationUI = container.NewVBox(d.encrypt.content, d.restore.content)
+	c.landingSpace = [2]fyne.CanvasObject{layout.NewSpacer(), layout.NewSpacer()}
+	main := container.NewVBox(c.landingSpace[0], sourcePanel, c.operationUI, c.landingSpace[1])
+	c.viewport = container.NewVScroll(workspaceInset(12, 12, 22, 22, main))
+
+	footer := container.NewVBox(d.statusBox, d.encrypt.action, d.restore.action)
+	root := container.NewBorder(brandHeader(), workspaceInset(0, 8, 22, 22, footer), nil, nil, c.viewport)
+	d.window.SetContent(root)
+	return c
+}
+
+func (c *workspaceChrome) update(d *desktop) {
+	restoring := d.restore.archive != ""
+	encrypting := !restoring && len(d.encrypt.sources) != 0
+	active := encrypting || restoring
+	setVisible(c.intro, !active)
+	for _, spacer := range c.landingSpace {
+		setVisible(spacer, !active)
+	}
+	setVisible(c.clear, encrypting && len(d.encrypt.sources) > 1)
+	setVisible(c.folder, !restoring)
+	setVisible(c.operationUI, active)
+	setVisible(d.encrypt.selection, encrypting)
+	setVisible(d.encrypt.content, encrypting)
+	setVisible(d.encrypt.action, encrypting)
+	setVisible(d.restore.selection, restoring)
+	setVisible(d.restore.content, restoring)
+	setVisible(d.restore.action, restoring)
+	setEnabled(d.job == nil, c.file, c.folder, c.clear)
+	if !active {
+		c.file.Importance = widget.HighImportance
+	} else {
+		c.file.Importance = widget.MediumImportance
+	}
+	c.file.Refresh()
+}
+
+func (c *workspaceChrome) showSelectionError(err error) {
+	if err == nil {
+		c.inputError.Hide()
+		return
+	}
+	message := c.inputError.Segments[0].(*widget.TextSegment)
+	message.Text = err.Error()
+	c.inputError.Refresh()
+	c.inputError.Show()
+	c.viewport.ScrollToTop()
+}
+
+func brandHeader() fyne.CanvasObject {
+	logo := canvas.NewImageFromResource(brandLogo)
+	logo.FillMode = canvas.ImageFillContain
+	logo.SetMinSize(fyne.NewSize(54, 54))
+	text := widget.NewRichText(
+		&widget.TextSegment{
+			Text: "KyberVault",
+			Style: widget.RichTextStyle{
+				SizeName: theme.SizeNameHeadingText, TextStyle: fyne.TextStyle{Bold: true},
+			},
+		},
+		&widget.TextSegment{
+			Text: "Chiffrement post-quantique", Style: widget.RichTextStyle{ColorName: theme.ColorNameDisabled},
+		},
+	)
+	row := container.NewHBox(logo, workspaceInset(1, 0, 10, 0, text))
+	return container.NewVBox(workspaceInset(12, 6, 24, 24, row), widget.NewSeparator())
+}
+
+func operationStatus(d *desktop) *fyne.Container {
+	row := container.NewBorder(nil, nil, nil, container.NewHBox(d.cancel, d.reveal), d.status)
+	return container.NewVBox(row, d.progress, d.working)
+}
+
+func workspaceHeading(title string) *widget.Label {
+	return widget.NewLabelWithStyle(title, fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+}
+
+func workspaceInset(top, bottom, left, right float32, object fyne.CanvasObject) *fyne.Container {
+	return container.New(layout.NewCustomPaddedLayout(top, bottom, left, right), object)
+}

@@ -13,7 +13,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/app"
-	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	fynedesktop "fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
@@ -43,9 +42,13 @@ func main() {
 	}
 	a := app.NewWithID(appID)
 	a.Settings().SetTheme(vaultTheme{Theme: theme.DefaultTheme()})
+	a.SetIcon(brandLogo)
 	w := a.NewWindow("KyberVault")
-	newDesktop(w)
-	w.Resize(fyne.NewSize(760, 690))
+	d := newDesktop(w)
+	w.Resize(fyne.NewSize(720, 600))
+	if flag.NArg() != 0 && !*smokeTest {
+		d.acceptSelection(flag.Args())
+	}
 	started := false
 	if *smokeTest {
 		a.Lifecycle().SetOnStarted(func() {
@@ -62,9 +65,9 @@ func main() {
 
 type desktop struct {
 	window        fyne.Window
-	tabs          *container.AppTabs
 	encrypt       *encryptView
 	restore       *restoreView
+	chrome        *workspaceChrome
 	statusBox     *fyne.Container
 	status        *widget.Label
 	progress      *widget.ProgressBar
@@ -87,16 +90,13 @@ func newDesktop(w fyne.Window) *desktop {
 	d.working.Stop()
 	d.cancel = widget.NewButton("Annuler", d.cancelOperation)
 	d.reveal = widget.NewButtonWithIcon("Ouvrir le dossier", theme.FolderOpenIcon(), nil)
-	d.statusBox = container.NewVBox(d.status, d.progress, d.working, container.NewHBox(d.cancel, d.reveal))
+	d.statusBox = operationStatus(d)
 	d.statusBox.Hide()
 
 	d.encrypt = newEncryptView(d)
 	d.restore = newRestoreView(d)
-	d.tabs = container.NewAppTabs(
-		container.NewTabItem("Chiffrer", d.encrypt.content),
-		container.NewTabItem("Déchiffrer", d.restore.content),
-	)
-	w.SetContent(container.NewBorder(nil, container.NewPadded(d.statusBox), nil, nil, d.tabs))
+	d.chrome = newWorkspaceChrome(d)
+	d.updateView()
 	w.SetMainMenu(d.mainMenu())
 	w.SetOnDropped(d.onDrop)
 	w.SetCloseIntercept(func() {
@@ -115,56 +115,96 @@ func newDesktop(w fyne.Window) *desktop {
 }
 
 func (d *desktop) mainMenu() *fyne.MainMenu {
+	filePicker := fyne.NewMenuItem("Choisir un fichier…", d.chooseFile)
+	filePicker.Shortcut = &fynedesktop.CustomShortcut{
+		KeyName:  fyne.KeyO,
+		Modifier: fyne.KeyModifierShortcutDefault,
+	}
 	file := fyne.NewMenu(
 		"Fichier",
-		fyne.NewMenuItem("Ajouter un fichier", func() {
-			d.tabs.SelectIndex(0)
-			d.encrypt.addFile()
-		}),
-		fyne.NewMenuItem("Ajouter un dossier", func() {
-			d.tabs.SelectIndex(0)
-			d.encrypt.addFolder()
-		}),
-		openArchiveMenu(d),
+		filePicker,
+		fyne.NewMenuItem("Ajouter un dossier…", d.chooseFolder),
 	)
 	keys := fyne.NewMenu("Clés", fyne.NewMenuItem("Créer une clé post-quantique…", d.showKeyDialog))
 	return fyne.NewMainMenu(file, keys)
 }
 
-func openArchiveMenu(d *desktop) *fyne.MenuItem {
-	item := fyne.NewMenuItem("Ouvrir un coffre…", func() {
-		d.tabs.SelectIndex(1)
-		d.restore.chooseArchive()
-	})
-	item.Shortcut = &fynedesktop.CustomShortcut{
-		KeyName:  fyne.KeyO,
-		Modifier: fyne.KeyModifierShortcutDefault,
+func (d *desktop) chooseFile() {
+	if d.job == nil {
+		d.pickFile("Choisir un fichier ou un coffre", func(path string) { d.acceptSelection([]string{path}) })
 	}
-	return item
+}
+
+func (d *desktop) chooseFolder() {
+	if d.job == nil {
+		d.pickFolder("Ajouter un dossier", func(path string) { d.acceptSelection([]string{path}) })
+	}
 }
 
 func (d *desktop) onDrop(_ fyne.Position, uris []fyne.URI) {
-	if d.job != nil || len(uris) == 0 {
+	if d.job != nil || len(uris) == 0 || d.window.Canvas().Overlays().Top() != nil {
 		return
 	}
 	paths := make([]string, 0, len(uris))
 	for _, uri := range uris {
 		path, err := localPath(uri)
 		if err != nil {
-			d.showError(err)
+			d.chrome.showSelectionError(err)
 			return
 		}
 		paths = append(paths, path)
 	}
-	if d.tabs.SelectedIndex() == 1 {
-		if len(paths) != 1 {
-			d.showError(errors.New("Déposez un seul coffre à restaurer."))
-			return
+	d.acceptSelection(paths)
+}
+
+func (d *desktop) acceptSelection(paths []string) {
+	if err := d.routeSelection(paths); err != nil {
+		d.chrome.showSelectionError(err)
+	}
+}
+
+func (d *desktop) routeSelection(paths []string) error {
+	if d.job != nil {
+		return nil
+	}
+	incoming, err := resolveSelection(paths)
+	if err != nil {
+		return err
+	}
+	if incoming.archive != "" {
+		d.encrypt.clearSources()
+		d.restore.useArchive(incoming.archive, incoming.mode)
+	} else {
+		if err := d.encrypt.addSources(incoming.sources); err != nil {
+			return err
 		}
-		d.restore.setArchive(paths[0])
+		d.restore.clearArchive()
+	}
+	d.selectionUpdated()
+	d.chrome.viewport.ScrollToTop()
+	return nil
+}
+
+func (d *desktop) clearSelection() {
+	if d.job != nil {
 		return
 	}
-	d.encrypt.addSources(paths)
+	d.encrypt.clearSources()
+	d.restore.clearArchive()
+	d.selectionUpdated()
+	d.chrome.viewport.ScrollToTop()
+}
+
+func (d *desktop) selectionUpdated() {
+	d.chrome.showSelectionError(nil)
+	d.statusBox.Hide()
+	d.updateView()
+}
+
+func (d *desktop) updateView() {
+	if d.chrome != nil {
+		d.chrome.update(d)
+	}
 }
 
 func (d *desktop) showError(err error) {
@@ -194,6 +234,7 @@ func (d *desktop) start(
 	d.reveal.OnTapped = nil
 	d.encrypt.refresh()
 	d.restore.refresh()
+	d.updateView()
 
 	go func() {
 		var lastPhase string
@@ -239,6 +280,7 @@ func (d *desktop) start(
 			}
 			d.encrypt.refresh()
 			d.restore.refresh()
+			d.updateView()
 		})
 	}()
 }

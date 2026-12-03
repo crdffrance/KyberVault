@@ -111,11 +111,10 @@ func (d *desktop) showPublicKey(publicKey string) {
 		d.exportPublicKey(publicKey)
 	}
 	useKey.OnTapped = func() {
-		if d.encrypt.mode == vault.ModePassphrase {
-			d.encrypt.modePicker.SetSelected(hybridLabel)
+		if err := d.encrypt.setRecipient(publicKey); err != nil {
+			d.showError(err)
+			return
 		}
-		d.encrypt.recipient.SetText(publicKey)
-		d.tabs.SelectIndex(0)
 		popup.Hide()
 	}
 	popup.Resize(fyne.NewSize(540, 215))

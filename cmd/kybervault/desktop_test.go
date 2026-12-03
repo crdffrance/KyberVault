@@ -1,15 +1,18 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
 
+	"filippo.io/age"
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
 
@@ -66,10 +69,13 @@ func TestWritePublicKeyNeverReplacesDestination(t *testing.T) {
 	}
 }
 
-func TestMixedDropAndPassphraseConfirmation(t *testing.T) {
+func TestWorkspaceRoutesFilesAndCoffres(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)
 	d := newDesktop(app.NewWindow("KyberVault"))
+	if !d.chrome.intro.Visible() || d.encrypt.action.Visible() || d.restore.action.Visible() {
+		t.Fatal("an empty workspace should show only the input controls")
+	}
 	location := t.TempDir()
 	folder := filepath.Join(location, "un dossier")
 	if err := os.Mkdir(folder, 0o700); err != nil {
@@ -95,28 +101,81 @@ func TestMixedDropAndPassphraseConfirmation(t *testing.T) {
 	if !slices.Equal(d.encrypt.sources, want) {
 		t.Fatalf("sources = %v; want %v", d.encrypt.sources, want)
 	}
+	if d.chrome.intro.Visible() || !d.encrypt.action.Visible() || d.restore.action.Visible() {
+		t.Fatal("a mixed file and directory batch should offer encryption only")
+	}
 
 	e := d.encrypt
-	e.output.directory = t.TempDir()
-	e.refresh()
-	if !e.submit.Disabled() {
-		t.Fatal("enabled before the generated phrase was recorded")
+	if e.mode != vault.ModeHybrid || !e.submit.Disabled() {
+		t.Fatal("encryption should default to post-quantum and require a public key")
 	}
-	e.saved.SetChecked(true)
+	identity, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.setRecipient(identity.Recipient().String()); err != nil {
+		t.Fatal(err)
+	}
 	if e.submit.Disabled() {
-		t.Fatal("disabled with valid inputs")
+		t.Fatal("the encryption action is disabled with a valid public key")
 	}
-	e.phrase.SetText("une phrase de remplacement")
-	if !e.submit.Disabled() || e.saved.Checked {
-		t.Fatal("editing the phrase did not require a new confirmation")
+	e.setOutputPath(filepath.Join(location, "Projet.tar.age"))
+	e.parano.SetChecked(true)
+	if got, err := e.output.finalPath(); err != nil || e.mode != vault.ModeParano ||
+		got != filepath.Join(location, "Projet.tar.age.pgp") {
+		t.Fatalf("the Parano checkbox should enable the cascade and replace the suffix, got %q: %v", got, err)
 	}
-	e.confirmation.SetText(e.phrase.Text)
-	e.saved.SetChecked(true)
-	if e.submit.Disabled() {
-		t.Fatal("disabled after confirming the replacement phrase")
+	e.parano.SetChecked(false)
+	if e.mode != vault.ModeHybrid || e.output.suffix.Text != ".tar.age" {
+		t.Fatal("unchecking Parano should return to post-quantum encryption")
 	}
-	e.modePicker.SetSelected(paranoLabel)
-	if !e.submit.Disabled() || e.output.suffix.Text != ".tar.age.pgp" {
-		t.Fatal("Parano must require a recipient and use an explicit suffix")
+
+	archive := filepath.Join(location, "coffre.tar.age.pgp")
+	err = vault.Encrypt(context.Background(), vault.EncryptRequest{
+		Sources:     []string{file},
+		Destination: archive,
+		Mode:        vault.ModeParano,
+		Recipient:   identity.Recipient().String(),
+		Passphrase:  "phrase Parano de test",
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(archive)})
+	if d.restore.archive != archive || d.restore.mode != vault.ModeParano {
+		t.Fatalf("archive not recognized: %q, %q", d.restore.archive, d.restore.mode)
+	}
+	if d.encrypt.action.Visible() || !d.restore.action.Visible() || !d.restore.passphraseBox.Visible() || !d.restore.keyBox.Visible() {
+		t.Fatal("a Parano archive should offer decryption with its two credentials")
+	}
+	forged := filepath.Join(location, "invalide.tar.age")
+	if err := os.WriteFile(forged, []byte("ce fichier n’est pas chiffré"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(forged)})
+	if !d.chrome.inputError.Visible() || d.restore.archive != archive {
+		t.Fatal("an invalid archive should leave the current selection and explain the error")
+	}
+	d.clearSelection()
+	if !d.chrome.intro.Visible() || d.restore.action.Visible() || d.chrome.inputError.Visible() {
+		t.Fatal("clearing the archive should restore the landing state")
+	}
+}
+
+func TestRemovingLastSourceClearsFeedback(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"))
+	file := writeSelectionFile(t, filepath.Join(t.TempDir(), "document.txt"), nil)
+	d.acceptSelection([]string{file})
+	d.statusBox.Show()
+	bad := writeSelectionFile(t, filepath.Join(t.TempDir(), "invalide.tar.age"), nil)
+	d.acceptSelection([]string{bad})
+	if !d.chrome.inputError.Visible() || len(d.encrypt.removeButtons) != 1 {
+		t.Fatal("the invalid archive should leave the selected file and display an error")
+	}
+	test.Tap(d.encrypt.removeButtons[0].(*widget.Button))
+	if !d.chrome.intro.Visible() || d.chrome.inputError.Visible() || d.statusBox.Visible() {
+		t.Fatal("the landing state should not retain feedback from the previous selection")
 	}
 }
