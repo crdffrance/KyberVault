@@ -1,44 +1,44 @@
 # KyberVault
 
-[English](README.en.md) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
+[Français](README.fr.md) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
 
-KyberVault chiffre des fichiers et des dossiers dans une application de bureau entièrement hors ligne. La première version cible Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64.
+KyberVault encrypts files and folders in an offline desktop application. The initial targets are Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64.
 
-## Utilisation
+## Use KyberVault
 
-Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Un lot peut contenir des fichiers et des dossiers. Le coffre préserve l’arborescence et les dossiers vides.
+Drop files and folders into the window or select them with the file pickers. KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. A batch can contain both files and folders. The vault preserves the directory structure and empty folders.
 
-| Mode | Ce qu’il faut pour ouvrir le coffre | Format |
+| Mode | What you need to open the vault | Format |
 |---|---|---|
-| Clé post-quantique (par défaut) | La clé privée age hybride ML-KEM-768 + X25519 | `.tar.age` |
-| Phrase secrète | La phrase choisie au chiffrement | `.tar.age` |
-| Parano | La clé privée hybride et la phrase générée pour ce coffre | `.tar.age.pgp` |
+| Post-quantum key (default) | The hybrid ML-KEM-768 + X25519 age private key | `.tar.age` |
+| Passphrase | The passphrase chosen during encryption | `.tar.age` |
+| Parano | The hybrid private key and the passphrase generated for this vault | `.tar.age.pgp` |
 
-En mode **Clé post-quantique**, sélectionnez la clé publique du destinataire. Cochez **Mode Parano** dans ce mode pour ajouter une couche protégée par une phrase indépendante. En mode **Phrase secrète**, saisissez et confirmez la phrase qui servira à ouvrir le coffre, ou laissez KyberVault en générer une.
+In **Post-quantum key** mode, select the recipient’s public key. Enable **Parano mode** there to add a layer protected by an independent passphrase. In **Passphrase** mode, enter and confirm the phrase you will use to open the vault, or let KyberVault generate one.
 
-Le menu **Clés** permet de créer une clé post-quantique, de sauvegarder l’identité privée dans un fichier age protégé par sa propre phrase et de partager sa clé publique. Vérifiez l’empreinte de la clé publique du destinataire par un canal de confiance. Pour restaurer un coffre Parano depuis une sauvegarde de clé, conservez la phrase du coffre et celle de la sauvegarde séparément.
+Use the **Keys** menu to create a post-quantum key, back up the private identity in an age file protected by its own passphrase, and share the public key. Verify the recipient’s public-key fingerprint through a trusted channel. To restore a Parano vault from a private-key backup, keep its passphrase and the vault passphrase separately.
 
-Pour restaurer, ouvrez un coffre seul ou déposez-le dans la même fenêtre. KyberVault vérifie son en-tête, demande les secrets nécessaires et propose un nouveau dossier de destination.
+To restore, open one vault or drop it into the same window. KyberVault checks its header, asks for the required secrets, and suggests a new destination folder.
 
-L’interface suit la langue du système au premier lancement. Elle s’affiche en français sur un système francophone et en anglais dans les autres cas. Le menu **Langue / Language** permet de choisir le français ou l’anglais. KyberVault mémorise ce choix pour les prochains lancements.
+The interface follows the system language on first launch. It uses French on a French-language system and English otherwise. Use the **Language / Langue** menu to choose French or English. KyberVault remembers that choice for future launches.
 
 ## Formats
 
-- age chiffre le TAR en flux avec ChaCha20-Poly1305 à partir d’une clé de fichier aléatoire de 128 bits. Les coffres à phrase et les sauvegardes de clé utilisent scrypt avec `logN=18`, également plafonné à 18 en lecture. [Spécification age](https://c2sp.org/age)
-- **Parano** ajoute une couche OpenPGP binaire avec une clé de session AES-256-GCM indépendante. Argon2id protège cette clé avec 64 Mio, trois passes et quatre voies. Les paquets sont SKESK v6 et SEIPD v2, avec des blocs de 64 Kio et un contenu littéral binaire. Les dix mots de la phrase sont tirés indépendamment dans la liste EFF de 7 776 mots. [OpenPGP RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html) · [Attribution de la liste de mots](NOTICE)
-- Pour récupérer hors de KyberVault, ouvrez un coffre `.tar.age` avec age 1.4 et extrayez le TAR. Pour un coffre Parano, ouvrez d’abord l’enveloppe avec un outil OpenPGP compatible RFC 9580, GCM et Argon2id, puis utilisez age et tar. La sauvegarde privée est une identité age standard encapsulée dans un fichier age à phrase secrète.
+- age streams the TAR through ChaCha20-Poly1305 using a randomly generated 128-bit file key. Passphrase vaults and key backups use scrypt with `logN=18`, which is also the maximum accepted when opening them. [age specification](https://c2sp.org/age)
+- **Parano** adds a binary OpenPGP layer with an independent AES-256-GCM session key. Argon2id protects that key with 64 MiB, three passes, and four lanes. The profile uses SKESK v6 and SEIPD v2 with 64 KiB chunks and a binary literal packet. The ten words of the generated passphrase are independently sampled from the 7,776-word EFF list. [OpenPGP RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html) · [Word-list attribution](NOTICE)
+- To recover an archive outside KyberVault, open a `.tar.age` vault with age 1.4 and extract the TAR. For Parano, first open the wrapper with an OpenPGP implementation that supports RFC 9580, GCM, and Argon2id, then use age and tar. A private-key backup stores a standard age identity in a passphrase-protected age file.
 
-Le modèle de menace couvre la copie et l’altération du coffre. L’appareil, la session et la vérification de la clé publique restent dans le périmètre de confiance. Les résultats sont publiés à une nouvelle destination après vérification de l’intégrité. Une interruption brutale peut laisser un dossier temporaire privé `.kybervault-*` dans le dossier de destination.
+The threat model covers copying and tampering with the vault. The device, its active session, and the verification of the public key are trusted. Results are published to a new destination after integrity checks complete. An abrupt shutdown may leave a private `.kybervault-*` temporary directory in the destination folder.
 
-## Développer
+## Develop
 
-Avec Go 1.27.4 et la chaîne C de votre plateforme prête pour Fyne, les commandes suivantes exécutent les tests puis lancent l’application. [Prérequis de Fyne](https://docs.fyne.io/started/quick/)
+With Go 1.27.4 and the C toolchain for Fyne installed for your platform, run the tests and launch the app from the repository root. [Fyne prerequisites](https://docs.fyne.io/started/quick/)
 
 ```sh
 go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-Le moteur et l’interface se testent séparément. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.md)
+The engine and interface can be tested independently. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
 
-Le code source est sous licence Apache-2.0. L’attribution de la liste de mots est dans `NOTICE`. [Licence](LICENSE) · [Attribution](NOTICE)
+The source code is licensed under Apache-2.0. The word-list attribution is in `NOTICE`. [License](LICENSE) · [Attribution](NOTICE)
