@@ -190,6 +190,16 @@ jobs:
       - name: Publish an immutable prerelease for this commit
         shell: bash
         run: |
+          if ref_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha'); then
+            if [[ $ref_sha != "$GITHUB_SHA" ]]; then
+              echo 'The release tag does not point to this tested commit.' >&2
+              exit 1
+            fi
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+
           if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
             if [[ $draft != true && $draft != false ]]; then
               echo 'Unexpected release state.' >&2
@@ -203,17 +213,12 @@ jobs:
 
           Construction automatique depuis main. Ces paquets ne sont pas signés avec des certificats Windows ou Apple. Vérifiez l'attestation de provenance et les sommes SHA-256 avant utilisation.
           EOF
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
               --draft --prerelease --latest=false --title "KyberVault $TAG" \
               --notes-file "$RUNNER_TEMP/release-notes.md"
             draft=true
           fi
 
-          ref_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha')
-          if [[ $ref_sha != "$GITHUB_SHA" ]]; then
-            echo 'The release tag does not point to this tested commit.' >&2
-            exit 1
-          fi
           if [[ $draft == true ]]; then
             gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           fi
