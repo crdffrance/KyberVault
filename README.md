@@ -1,8 +1,35 @@
 # KyberVault
 
-[Français](README.fr.md) · [Releases](https://github.com/crdffrance/KyberVault/releases) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
+[Download from GitHub Releases](https://github.com/crdffrance/KyberVault/releases) · [Français](README.fr.md) · [Build status](https://github.com/crdffrance/KyberVault/actions)
 
 KyberVault encrypts files and folders in an offline desktop application. The initial targets are Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64.
+
+## Download
+
+Open [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) and choose a package under **Assets**. Each successful push to `main` publishes a prerelease there, with the tested Windows, macOS, and Linux builds, `SHA256SUMS`, and GitHub provenance attestations. The packages are available directly from Releases; an Actions artifact download is not required.
+
+| System | Release asset |
+|---|---|
+| Windows 11 x64 | `KyberVault-main-<commit SHA>-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-main-<commit SHA>-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-main-<commit SHA>-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-main-<commit SHA>-linux-amd64.deb` or `.tar.gz` |
+
+These development builds are **not signed with Windows or Apple developer certificates**. Verify the SHA-256 checksums and [build provenance](packaging/README.md#automatic-main-prereleases) before use. Signed and notarized stable `vX.Y.Z` releases will appear on the same page when signing credentials are configured.
+
+## Screenshots
+
+**One workspace for files, folders, and encrypted archives.**
+
+![KyberVault welcome screen in English with file and folder selection](docs/screenshots/home-en.png)
+
+**Post-quantum encryption with the optional Parano cascade.**
+
+![KyberVault encrypting a file and folder with a post-quantum key and Parano mode](docs/screenshots/encrypt-parano-en.png)
+
+**Decryption appears automatically when an encrypted archive is selected.**
+
+![KyberVault showing the decryption form for an encrypted archive](docs/screenshots/decrypt-en.png)
 
 ## Use KyberVault
 
