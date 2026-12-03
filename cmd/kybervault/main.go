@@ -17,14 +17,15 @@ import (
 	fynedesktop "fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/crdffrance/KyberVault/internal/l10n"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
 
 var Version = "dev"
 
 func main() {
-	version := flag.Bool("version", false, "afficher la version")
-	smokeTest := flag.Bool("smoke-test", false, "vérifier le démarrage de l’interface")
+	version := flag.Bool("version", false, "show the version")
+	smokeTest := flag.Bool("smoke-test", false, "check that the desktop app starts")
 	flag.Parse()
 	if *version {
 		fmt.Printf("KyberVault %s\n", Version)
@@ -35,7 +36,7 @@ func main() {
 	if *smokeTest {
 		appID = "" // Skip creating the application's persistent Fyne storage.
 		deadline := time.AfterFunc(15*time.Second, func() {
-			fmt.Fprintln(os.Stderr, "Délai de démarrage de l’interface dépassé.")
+			fmt.Fprintln(os.Stderr, "KyberVault startup timed out.")
 			os.Exit(1)
 		})
 		defer deadline.Stop()
@@ -58,13 +59,14 @@ func main() {
 	}
 	w.ShowAndRun()
 	if *smokeTest && !started {
-		fmt.Fprintln(os.Stderr, "L’interface n’a pas démarré.")
+		fmt.Fprintln(os.Stderr, "KyberVault did not start.")
 		os.Exit(1)
 	}
 }
 
 type desktop struct {
 	window        fyne.Window
+	language      uiLanguage
 	encrypt       *encryptView
 	restore       *restoreView
 	chrome        *workspaceChrome
@@ -83,13 +85,44 @@ type operation struct {
 }
 
 func newDesktop(w fyne.Window) *desktop {
-	d := &desktop{window: w}
+	d := &desktop{
+		window: w,
+		language: preferredLanguage(
+			fyne.CurrentApp().Preferences().String(languagePreference),
+			currentHostLanguage(),
+		),
+	}
+	d.buildWorkspace()
+	w.SetOnDropped(d.onDrop)
+	w.SetCloseIntercept(func() {
+		if d.job == nil {
+			w.Close()
+			return
+		}
+		popup := dialog.NewConfirm(
+			d.t("Opération en cours", "Operation in progress"),
+			d.t("Annuler l’opération et quitter après le nettoyage des fichiers temporaires ?", "Cancel the operation and quit after removing temporary files?"),
+			func(ok bool) {
+				if ok && d.job != nil {
+					d.closeAfterJob = true
+					d.cancelOperation()
+				}
+			}, w,
+		)
+		popup.SetConfirmText(d.t("Annuler et quitter", "Cancel and quit"))
+		popup.SetDismissText(d.t("Continuer", "Continue"))
+		popup.Show()
+	})
+	return d
+}
+
+func (d *desktop) buildWorkspace() {
 	d.status = wrappingLabel("")
 	d.progress = widget.NewProgressBar()
 	d.working = widget.NewProgressBarInfinite()
 	d.working.Stop()
-	d.cancel = widget.NewButton("Annuler", d.cancelOperation)
-	d.reveal = widget.NewButtonWithIcon("Ouvrir le dossier", theme.FolderOpenIcon(), nil)
+	d.cancel = widget.NewButton(d.t("Annuler", "Cancel"), d.cancelOperation)
+	d.reveal = widget.NewButtonWithIcon(d.t("Ouvrir le dossier", "Open folder"), theme.FolderOpenIcon(), nil)
 	d.statusBox = operationStatus(d)
 	d.statusBox.Hide()
 
@@ -97,47 +130,33 @@ func newDesktop(w fyne.Window) *desktop {
 	d.restore = newRestoreView(d)
 	d.chrome = newWorkspaceChrome(d)
 	d.updateView()
-	w.SetMainMenu(d.mainMenu())
-	w.SetOnDropped(d.onDrop)
-	w.SetCloseIntercept(func() {
-		if d.job == nil {
-			w.Close()
-			return
-		}
-		dialog.ShowConfirm("Opération en cours", "Annuler l’opération et quitter après le nettoyage des fichiers temporaires ?", func(ok bool) {
-			if ok && d.job != nil {
-				d.closeAfterJob = true
-				d.cancelOperation()
-			}
-		}, w)
-	})
-	return d
+	d.window.SetMainMenu(d.mainMenu())
 }
 
 func (d *desktop) mainMenu() *fyne.MainMenu {
-	filePicker := fyne.NewMenuItem("Choisir un fichier…", d.chooseFile)
+	filePicker := fyne.NewMenuItem(d.t("Choisir un fichier…", "Choose a file…"), d.chooseFile)
 	filePicker.Shortcut = &fynedesktop.CustomShortcut{
 		KeyName:  fyne.KeyO,
 		Modifier: fyne.KeyModifierShortcutDefault,
 	}
 	file := fyne.NewMenu(
-		"Fichier",
+		d.t("Fichier", "File"),
 		filePicker,
-		fyne.NewMenuItem("Ajouter un dossier…", d.chooseFolder),
+		fyne.NewMenuItem(d.t("Ajouter un dossier…", "Add a folder…"), d.chooseFolder),
 	)
-	keys := fyne.NewMenu("Clés", fyne.NewMenuItem("Créer une clé post-quantique…", d.showKeyDialog))
-	return fyne.NewMainMenu(file, keys)
+	keys := fyne.NewMenu(d.t("Clés", "Keys"), fyne.NewMenuItem(d.t("Créer une clé post-quantique…", "Create a post-quantum key…"), d.showKeyDialog))
+	return fyne.NewMainMenu(file, keys, d.languageMenu())
 }
 
 func (d *desktop) chooseFile() {
 	if d.job == nil {
-		d.pickFile("Choisir un fichier ou un coffre", func(path string) { d.acceptSelection([]string{path}) })
+		d.pickFile(d.t("Choisir un fichier ou un coffre", "Choose a file or archive"), func(path string) { d.acceptSelection([]string{path}) })
 	}
 }
 
 func (d *desktop) chooseFolder() {
 	if d.job == nil {
-		d.pickFolder("Ajouter un dossier", func(path string) { d.acceptSelection([]string{path}) })
+		d.pickFolder(d.t("Ajouter un dossier", "Add a folder"), func(path string) { d.acceptSelection([]string{path}) })
 	}
 }
 
@@ -149,7 +168,7 @@ func (d *desktop) onDrop(_ fyne.Position, uris []fyne.URI) {
 	for _, uri := range uris {
 		path, err := localPath(uri)
 		if err != nil {
-			d.chrome.showSelectionError(err)
+			d.chrome.showSelectionError(d.errorText(err))
 			return
 		}
 		paths = append(paths, path)
@@ -159,7 +178,7 @@ func (d *desktop) onDrop(_ fyne.Position, uris []fyne.URI) {
 
 func (d *desktop) acceptSelection(paths []string) {
 	if err := d.routeSelection(paths); err != nil {
-		d.chrome.showSelectionError(err)
+		d.chrome.showSelectionError(d.errorText(err))
 	}
 }
 
@@ -196,7 +215,7 @@ func (d *desktop) clearSelection() {
 }
 
 func (d *desktop) selectionUpdated() {
-	d.chrome.showSelectionError(nil)
+	d.chrome.showSelectionError("")
 	d.statusBox.Hide()
 	d.updateView()
 }
@@ -208,7 +227,7 @@ func (d *desktop) updateView() {
 }
 
 func (d *desktop) showError(err error) {
-	dialog.ShowCustom("Opération impossible", "Fermer", wrappingLabel(err.Error()), d.window)
+	dialog.ShowCustom(d.t("Opération impossible", "Operation failed"), d.t("Fermer", "Close"), wrappingLabel(d.errorText(err)), d.window)
 }
 
 func (d *desktop) start(
@@ -273,9 +292,9 @@ func (d *desktop) start(
 					onSuccess()
 				}
 			} else if errors.Is(err, context.Canceled) {
-				d.status.SetText("Opération annulée. Vous pouvez reprendre avec la même sélection.")
+				d.status.SetText(d.t("Opération annulée. Vous pouvez reprendre avec la même sélection.", "Operation canceled. You can try again with the same selection."))
 			} else {
-				d.status.SetText("Échec de l’opération. Vous pouvez corriger les paramètres puis réessayer.")
+				d.status.SetText(d.t("Échec de l’opération. Vous pouvez corriger les paramètres puis réessayer.", "Operation failed. Check your settings and try again."))
 				d.showError(err)
 			}
 			d.encrypt.refresh()
@@ -291,17 +310,17 @@ func (d *desktop) cancelOperation() {
 	}
 	d.job.cancel()
 	d.cancel.Disable()
-	d.status.SetText("Annulation en cours…")
+	d.status.SetText(d.t("Annulation en cours…", "Canceling…"))
 }
 
 func (d *desktop) displayProgress(update vault.Progress) {
 	switch update.Phase {
 	case "prepare":
-		d.status.SetText("Préparation…")
+		d.status.SetText(d.t("Préparation…", "Preparing…"))
 	case "process":
-		d.status.SetText("Traitement des données…")
+		d.status.SetText(d.t("Traitement des données…", "Processing data…"))
 	case "verify":
-		d.status.SetText("Vérification et finalisation…")
+		d.status.SetText(d.t("Vérification et finalisation…", "Verifying and finalizing…"))
 	}
 	if update.Total > 0 && update.Phase == "process" {
 		d.working.Stop()
@@ -327,7 +346,7 @@ func (d *desktop) openFolder(path string) {
 		cmd := exec.Command(command, path)
 		if err := cmd.Start(); err != nil {
 			fyne.Do(func() {
-				d.showError(fmt.Errorf("Le dossier n’a pas pu être ouvert : %w", err))
+				d.showError(l10n.Errorf("Le dossier n’a pas pu être ouvert : %w", "Could not open the folder: %w", err))
 			})
 			return
 		}
@@ -335,7 +354,7 @@ func (d *desktop) openFolder(path string) {
 		// an already running process. A successful launch is enough there.
 		if err := cmd.Wait(); err != nil && runtime.GOOS != "windows" {
 			fyne.Do(func() {
-				d.showError(fmt.Errorf("Le dossier n’a pas pu être ouvert : %w", err))
+				d.showError(l10n.Errorf("Le dossier n’a pas pu être ouvert : %w", "Could not open the folder: %w", err))
 			})
 		}
 	}()

@@ -4,10 +4,11 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
+
+	"github.com/crdffrance/KyberVault/internal/l10n"
 )
 
 const payloadName = "payload"
@@ -23,7 +24,7 @@ type stage struct {
 
 func destinationPath(name string) (parent, base string, err error) {
 	if name == "" {
-		return "", "", errors.New("choisissez une destination")
+		return "", "", l10n.NewError("choisissez une destination", "choose a destination")
 	}
 	absolute, err := filepath.Abs(name)
 	if err != nil {
@@ -31,7 +32,7 @@ func destinationPath(name string) (parent, base string, err error) {
 	}
 	base = filepath.Base(absolute)
 	if !portableComponent(base) {
-		return "", "", fmt.Errorf("nom de destination incompatible : %q", base)
+		return "", "", l10n.Errorf("nom de destination incompatible : %q", "unsupported destination name: %q", base)
 	}
 	parent, err = filepath.EvalSymlinks(filepath.Dir(absolute))
 	return parent, base, err
@@ -47,7 +48,7 @@ func newStage(parentPath, target string) (*stage, error) {
 	if _, err := parent.Lstat(target); !errors.Is(err, fs.ErrNotExist) {
 		parent.Close()
 		if err == nil {
-			return nil, fmt.Errorf("la destination %q existe déjà : %w", target, fs.ErrExist)
+			return nil, l10n.Errorf("la destination %q existe déjà : %w", "the destination %q already exists: %w", target, fs.ErrExist)
 		}
 		return nil, err
 	}
@@ -81,9 +82,9 @@ func (s *stage) publish(ctx context.Context) error {
 	}
 	if err := renameExclusive(s); err != nil {
 		if errors.Is(err, fs.ErrExist) {
-			return fmt.Errorf("la destination %q existe déjà : %w", s.target, err)
+			return l10n.Errorf("la destination %q existe déjà : %w", "the destination %q already exists: %w", s.target, err)
 		}
-		return fmt.Errorf("publication impossible : %w", err)
+		return l10n.Errorf("publication impossible : %w", "could not publish the result: %w", err)
 	}
 	s.committed = true
 	return nil
@@ -105,7 +106,7 @@ func openRegular(root *os.Root, name string, previous fs.FileInfo) (*os.File, er
 		}
 	}
 	if isLink(previous) || !previous.Mode().IsRegular() {
-		return nil, fmt.Errorf("fichier ordinaire requis : %q", name)
+		return nil, l10n.Errorf("fichier ordinaire requis : %q", "a regular file is required: %q", name)
 	}
 	file, err := root.OpenFile(name, os.O_RDONLY|sourceReadFlags, 0)
 	if err != nil {
@@ -113,7 +114,7 @@ func openRegular(root *os.Root, name string, previous fs.FileInfo) (*os.File, er
 	}
 	info, err := file.Stat()
 	if err == nil && (isLink(info) || !info.Mode().IsRegular() || !os.SameFile(info, previous)) {
-		err = fmt.Errorf("le fichier sélectionné a changé : %q", name)
+		err = l10n.Errorf("le fichier sélectionné a changé : %q", "the selected file has changed: %q", name)
 	}
 	if err != nil {
 		file.Close()
@@ -124,7 +125,7 @@ func openRegular(root *os.Root, name string, previous fs.FileInfo) (*os.File, er
 
 func openLocalFile(name string) (*os.File, error) {
 	if name == "" {
-		return nil, errors.New("choisissez un fichier")
+		return nil, l10n.NewError("choisissez un fichier", "choose a file")
 	}
 	absolute, err := filepath.Abs(name)
 	if err != nil {

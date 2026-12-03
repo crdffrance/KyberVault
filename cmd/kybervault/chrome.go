@@ -29,9 +29,9 @@ type workspaceChrome struct {
 
 func newWorkspaceChrome(d *desktop) *workspaceChrome {
 	c := &workspaceChrome{}
-	c.file = widget.NewButtonWithIcon("Choisir un fichier", theme.FileIcon(), d.chooseFile)
-	c.folder = widget.NewButtonWithIcon("Ajouter un dossier", theme.FolderIcon(), d.chooseFolder)
-	c.clear = widget.NewButton("Tout retirer", d.clearSelection)
+	c.file = widget.NewButtonWithIcon(d.t("Choisir un fichier", "Choose a file"), theme.FileIcon(), d.chooseFile)
+	c.folder = widget.NewButtonWithIcon(d.t("Ajouter un dossier", "Add a folder"), theme.FolderIcon(), d.chooseFolder)
+	c.clear = widget.NewButton(d.t("Tout retirer", "Clear all"), d.clearSelection)
 	c.clear.Importance = widget.LowImportance
 	c.inputError = widget.NewRichText(&widget.TextSegment{
 		Style: widget.RichTextStyle{ColorName: theme.ColorNameError},
@@ -40,7 +40,7 @@ func newWorkspaceChrome(d *desktop) *workspaceChrome {
 	c.inputError.Hide()
 
 	icon := widget.NewIcon(theme.FolderOpenIcon())
-	title := workspaceHeading("Déposez des fichiers, dossiers ou coffres")
+	title := workspaceHeading(d.t("Déposez des fichiers, dossiers ou coffres", "Drop files, folders or encrypted archives"))
 	title.Alignment = fyne.TextAlignCenter
 	c.intro = workspaceInset(15, 5, 6, 6, container.NewVBox(
 		container.NewCenter(container.NewGridWrap(fyne.NewSize(46, 46), icon)),
@@ -60,7 +60,7 @@ func newWorkspaceChrome(d *desktop) *workspaceChrome {
 	c.viewport = container.NewVScroll(workspaceInset(12, 12, 22, 22, main))
 
 	footer := container.NewVBox(d.statusBox, d.encrypt.action, d.restore.action)
-	root := container.NewBorder(brandHeader(), workspaceInset(0, 8, 22, 22, footer), nil, nil, c.viewport)
+	root := container.NewBorder(brandHeader(d), workspaceInset(0, 8, 22, 22, footer), nil, nil, c.viewport)
 	d.window.SetContent(root)
 	return c
 }
@@ -91,19 +91,19 @@ func (c *workspaceChrome) update(d *desktop) {
 	c.file.Refresh()
 }
 
-func (c *workspaceChrome) showSelectionError(err error) {
-	if err == nil {
+func (c *workspaceChrome) showSelectionError(text string) {
+	if text == "" {
 		c.inputError.Hide()
 		return
 	}
 	message := c.inputError.Segments[0].(*widget.TextSegment)
-	message.Text = err.Error()
+	message.Text = text
 	c.inputError.Refresh()
 	c.inputError.Show()
 	c.viewport.ScrollToTop()
 }
 
-func brandHeader() fyne.CanvasObject {
+func brandHeader(d *desktop) fyne.CanvasObject {
 	logo := canvas.NewImageFromResource(brandLogo)
 	logo.FillMode = canvas.ImageFillContain
 	logo.SetMinSize(fyne.NewSize(54, 54))
@@ -115,7 +115,7 @@ func brandHeader() fyne.CanvasObject {
 			},
 		},
 		&widget.TextSegment{
-			Text: "Chiffrement post-quantique", Style: widget.RichTextStyle{ColorName: theme.ColorNameDisabled},
+			Text: d.t("Chiffrement de fichiers", "File encryption"), Style: widget.RichTextStyle{ColorName: theme.ColorNameDisabled},
 		},
 	)
 	row := container.NewHBox(logo, workspaceInset(1, 0, 10, 0, text))

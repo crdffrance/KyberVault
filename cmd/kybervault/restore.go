@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
@@ -11,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/crdffrance/KyberVault/internal/l10n"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
 
@@ -43,32 +43,32 @@ type restoreView struct {
 func newRestoreView(d *desktop) *restoreView {
 	r := &restoreView{desktop: d}
 	r.archiveLabel = pathLabel("")
-	r.removeArchive = widget.NewButton("Retirer", func() { d.clearSelection() })
+	r.removeArchive = widget.NewButton(d.t("Retirer", "Remove"), func() { d.clearSelection() })
 	r.selection = container.NewBorder(nil, nil, widget.NewIcon(theme.FileIcon()), r.removeArchive, r.archiveLabel)
 
 	r.passphrase = widget.NewPasswordEntry()
 	r.passphrase.OnChanged = func(string) { r.refresh() }
-	r.passphraseBox = field("Phrase du coffre", r.passphrase)
-	r.keyLabel = pathLabel("Clé privée")
-	r.keyButton = widget.NewButton("Choisir la clé", r.chooseKey)
+	r.passphraseBox = field(d.t("Phrase du coffre", "Vault passphrase"), r.passphrase)
+	r.keyLabel = pathLabel(d.t("Clé privée", "Private key"))
+	r.keyButton = widget.NewButton(d.t("Choisir la clé", "Choose key"), r.chooseKey)
 	r.keyPassphrase = widget.NewPasswordEntry()
 	r.keyPassphrase.OnChanged = func(string) { r.refresh() }
-	r.keyPassBox = field("Phrase de la clé privée", r.keyPassphrase)
+	r.keyPassBox = field(d.t("Phrase de la clé privée", "Private key passphrase"), r.keyPassphrase)
 	r.keyBox = container.NewVBox(
 		container.NewBorder(nil, nil, nil, r.keyButton, r.keyLabel),
 		r.keyPassBox,
 	)
-	r.output = newOutputPicker(d, "Nom du nouveau dossier", "Restauration", r.refresh)
+	r.output = newOutputPicker(d, d.t("Nom du nouveau dossier", "New folder name"), r.restoreFolderName(""), r.refresh)
 	r.outputSummary = pathLabel("")
-	r.outputToggle = widget.NewButton("Modifier", func() {
+	r.outputToggle = widget.NewButton(d.t("Modifier", "Change"), func() {
 		r.outputExpanded = !r.outputExpanded
 		r.refresh()
 	})
-	r.destination = field("Destination", container.NewVBox(
+	r.destination = field(d.t("Destination", "Destination"), container.NewVBox(
 		container.NewBorder(nil, nil, widget.NewIcon(theme.FolderIcon()), r.outputToggle, r.outputSummary),
 		r.output.content,
 	))
-	r.submit = widget.NewButton("Déchiffrer", r.submitRestore)
+	r.submit = widget.NewButton(d.t("Déchiffrer", "Decrypt"), r.submitRestore)
 	r.submit.Importance = widget.HighImportance
 	r.actionHint = wrappingLabel("")
 	r.action = container.NewBorder(nil, nil, nil, r.submit, r.actionHint)
@@ -81,7 +81,7 @@ func (r *restoreView) useArchive(path string, mode vault.Mode) {
 	switch mode {
 	case vault.ModePassphrase, vault.ModeHybrid, vault.ModeParano:
 	default:
-		r.desktop.showError(errors.New("La protection de ce coffre n’est pas reconnue."))
+		r.desktop.showError(l10n.NewError("La protection de ce coffre n’est pas reconnue.", "The vault’s protection mode is unrecognized."))
 		return
 	}
 	if path == r.archive && mode == r.mode {
@@ -92,7 +92,7 @@ func (r *restoreView) useArchive(path string, mode vault.Mode) {
 	r.archiveLabel.SetText(filepath.Base(path))
 	r.output.directory = filepath.Dir(path)
 	r.output.location.SetText(r.output.directory)
-	r.output.name.SetText(restoreFolderName(filepath.Base(path)))
+	r.output.name.SetText(r.restoreFolderName(filepath.Base(path)))
 	r.refresh()
 }
 
@@ -100,17 +100,17 @@ func (r *restoreView) clearArchive() {
 	r.archive, r.mode = "", ""
 	r.archiveLabel.SetText("")
 	r.key = ""
-	r.keyLabel.SetText("Clé privée")
+	r.keyLabel.SetText(r.desktop.t("Clé privée", "Private key"))
 	r.passphrase.SetText("")
 	r.keyPassphrase.SetText("")
 	r.outputExpanded = false
 	r.output.directory = ""
-	r.output.location.SetText("Aucun dossier choisi")
-	r.output.name.SetText("Restauration")
+	r.output.location.SetText(r.desktop.t("Aucun dossier choisi", "No folder selected"))
+	r.output.name.SetText(r.restoreFolderName(""))
 	r.refresh()
 }
 
-func restoreFolderName(name string) string {
+func (r *restoreView) restoreFolderName(name string) string {
 	lower := strings.ToLower(name)
 	for _, suffix := range []string{".tar.age.pgp", ".tar.age", ".age.pgp", ".age", ".pgp"} {
 		if strings.HasSuffix(lower, suffix) {
@@ -119,13 +119,13 @@ func restoreFolderName(name string) string {
 		}
 	}
 	name = strings.TrimSpace(name)
-	suggestion := name + " restauré"
+	suggestion := name + r.desktop.t(" restauré", " restored")
 	if name != "" && len(suggestion) <= 255 && utf8.ValidString(suggestion) {
 		if _, err := validOutputName(suggestion, ""); err == nil {
 			return suggestion
 		}
 	}
-	return "Restauration"
+	return r.desktop.t("Restauration", "Restored files")
 }
 
 func (r *restoreView) chooseKey() {
@@ -133,7 +133,7 @@ func (r *restoreView) chooseKey() {
 		return
 	}
 	archive := r.archive
-	r.desktop.pickFile("Choisir une sauvegarde de clé privée", func(path string) {
+	r.desktop.pickFile(r.desktop.t("Choisir une sauvegarde de clé privée", "Choose a private key backup"), func(path string) {
 		if r.archive != archive || r.desktop.job != nil {
 			return
 		}
@@ -141,9 +141,17 @@ func (r *restoreView) chooseKey() {
 			r.keyPassphrase.SetText("")
 		}
 		r.key = path
-		r.keyLabel.SetText("Clé privée · " + filepath.Base(path))
+		r.updateKeyLabel()
 		r.refresh()
 	})
+}
+
+func (r *restoreView) updateKeyLabel() {
+	label := r.desktop.t("Clé privée", "Private key")
+	if r.key != "" {
+		label += " · " + filepath.Base(r.key)
+	}
+	r.keyLabel.SetText(label)
 }
 
 func (r *restoreView) refresh() {
@@ -159,26 +167,26 @@ func (r *restoreView) refresh() {
 	setVisible(r.destination, r.archive != "")
 	setVisible(r.output.content, r.outputExpanded)
 	if r.outputExpanded {
-		r.outputToggle.SetText("Masquer")
+		r.outputToggle.SetText(r.desktop.t("Masquer", "Hide"))
 	} else {
-		r.outputToggle.SetText("Modifier")
+		r.outputToggle.SetText(r.desktop.t("Modifier", "Change"))
 	}
 	path, outputErr := r.output.finalPath()
 	if outputErr == nil {
 		r.outputSummary.SetText(filepath.Base(path) + "  ·  " + filepath.Dir(path))
 	} else {
-		r.outputSummary.SetText("Destination à définir")
+		r.outputSummary.SetText(r.desktop.t("Destination à définir", "Choose a destination"))
 	}
 	var invalid string
 	switch {
 	case r.archive == "":
-		invalid = "Choisissez un coffre."
+		invalid = r.desktop.t("Choisissez un coffre.", "Choose a vault.")
 	case needsPassphrase && r.passphrase.Text == "":
-		invalid = "Saisissez la phrase du coffre."
+		invalid = r.desktop.t("Saisissez la phrase du coffre.", "Enter the vault passphrase.")
 	case needsKey && (r.key == "" || r.keyPassphrase.Text == ""):
-		invalid = "Sélectionnez la sauvegarde de clé et saisissez sa phrase."
+		invalid = r.desktop.t("Sélectionnez la sauvegarde de clé et saisissez sa phrase.", "Select the key backup and enter its passphrase.")
 	case outputErr != nil:
-		invalid = outputErr.Error()
+		invalid = r.desktop.errorText(outputErr)
 	}
 	r.actionHint.SetText(invalid)
 	setEnabled(!busy && invalid == "", r.submit)
@@ -202,7 +210,7 @@ func (r *restoreView) submitRestore() {
 		req.IdentityPassphrase = r.keyPassphrase.Text
 	}
 	r.desktop.start(
-		"Ouverture du coffre…",
+		r.desktop.t("Ouverture du coffre…", "Opening the vault…"),
 		func(ctx context.Context, progress func(vault.Progress)) error {
 			return vault.Decrypt(ctx, req, progress)
 		},
@@ -210,7 +218,7 @@ func (r *restoreView) submitRestore() {
 			r.passphrase.SetText("")
 			r.keyPassphrase.SetText("")
 		},
-		"Le coffre a été restauré dans le nouveau dossier.",
+		r.desktop.t("Le coffre a été restauré dans le nouveau dossier.", "The vault was restored to the new folder."),
 		path,
 	)
 }

@@ -1,6 +1,20 @@
 # Construction et publication
 
-La CI compile et teste les paquets pour Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64. La version utilisée pour les artefacts ordinaires d’Actions est `v0.0.0`. Pour produire les mêmes paquets en local, lancer `bash packaging/build.sh v0.0.0` sur le système cible avec Go 1.27.4 et les [outils de compilation de Fyne](https://docs.fyne.io/started/quick/). Sous Windows, utiliser le Bash de MSYS2 UCRT64 avec `mingw-w64-ucrt-x86_64-gcc` et `mingw-w64-ucrt-x86_64-binutils` et rendre Go accessible sur le `PATH`. Les résultats se trouvent dans `dist/`.
+[English](README.en.md) · [Guide du projet](../README.md) · [GitHub Actions](https://github.com/crdffrance/KyberVault/actions)
+
+## Construire les paquets
+
+La CI compile et teste les paquets destinés à Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64. Les paquets de test dans GitHub Actions portent la version `v0.0.0`.
+
+Pour produire les mêmes paquets en local, installer Go 1.27.4 et la chaîne C de Fyne pour le système cible, puis lancer cette commande depuis la racine du dépôt. [Prérequis de Fyne](https://docs.fyne.io/started/quick/)
+
+```sh
+bash packaging/build.sh v0.0.0
+```
+
+Sous Windows, utiliser le Bash de MSYS2 UCRT64 avec `mingw-w64-ucrt-x86_64-gcc` et `mingw-w64-ucrt-x86_64-binutils` et rendre Go accessible sur le `PATH`.
+
+Le dossier `dist/` contient un `.exe` sous Windows, une application `.app` dans une archive `.tar.gz` sous macOS, ou un `.deb` et une archive portable `.tar.gz` sous Linux. Pour une version stable, la chaîne de publication signe le `.exe` et transforme chaque `.app` en `.dmg` signé et notarisé.
 
 ## Réglages du dépôt
 
@@ -10,7 +24,7 @@ La CI compile et teste les paquets pour Windows 11 x64, macOS 15 et ultérieur s
 
 ## Signature Windows
 
-Configurer [Azure Artifact Signing avec un profil Public Trust](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart). Pour l’application Microsoft Entra, autoriser le sujet OIDC `repo:crdffrance/KyberVault:environment:release-windows` et donner à cette identité le rôle **Artifact Signing Certificate Profile Signer** sur le profil utilisé. Stocker ces paramètres dans les variables de `release-windows`.
+Configurer Azure Artifact Signing avec un profil Public Trust. Pour l’application Microsoft Entra, autoriser le sujet OIDC `repo:crdffrance/KyberVault:environment:release-windows` et donner à cette identité le rôle **Artifact Signing Certificate Profile Signer** sur le profil utilisé. Stocker ces paramètres dans les variables de `release-windows`. [Configuration Azure Artifact Signing](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart)
 
 | Variable | Valeur |
 |---|---|
@@ -25,7 +39,7 @@ Le workflow vérifie ensuite la signature Authenticode et la présence du certif
 
 ## Signature macOS
 
-Obtenir un certificat [Developer ID Application](https://developer.apple.com/developer-id/) et une clé API App Store Connect par équipe utilisable avec la notarisation. Configurer `release-macos` avec les variables et secrets suivants.
+Obtenir un certificat Developer ID Application et une clé API App Store Connect par équipe utilisable avec la notarisation. Configurer `release-macos` avec les variables et secrets suivants. [Certificats Developer ID](https://developer.apple.com/developer-id/)
 
 | Type | Nom | Valeur |
 |---|---|---|

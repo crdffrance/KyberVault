@@ -1,12 +1,11 @@
 package main
 
 import (
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 
+	"github.com/crdffrance/KyberVault/internal/l10n"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
 
@@ -23,7 +22,7 @@ func resolveSelection(paths []string) (incomingSelection, error) {
 	for _, name := range paths {
 		info, err := os.Lstat(name)
 		if err != nil {
-			return incomingSelection{}, fmt.Errorf("impossible de lire la sélection %q : %w", name, err)
+			return incomingSelection{}, l10n.Errorf("impossible de lire la sélection %q : %w", "could not read selected item %q: %w", name, err)
 		}
 		if !info.Mode().IsRegular() {
 			continue
@@ -32,7 +31,11 @@ func resolveSelection(paths []string) (incomingSelection, error) {
 		base := strings.ToLower(filepath.Base(name))
 		switch {
 		case strings.HasSuffix(base, ".key.age"):
-			return incomingSelection{}, fmt.Errorf("%q est une sauvegarde de clé. Sélectionnez-la dans le champ de clé lors du déchiffrement d’un coffre", filepath.Base(name))
+			return incomingSelection{}, l10n.Errorf(
+				"%q est une sauvegarde de clé. Sélectionnez-la dans le champ de clé lors du déchiffrement d’un coffre",
+				"%q is a key backup. Select it in the key field when decrypting a vault",
+				filepath.Base(name),
+			)
 		case strings.HasSuffix(base, ".age.pgp"):
 			expectsParano = true
 		case strings.HasSuffix(base, ".age"):
@@ -55,18 +58,18 @@ func resolveSelection(paths []string) (incomingSelection, error) {
 		return incomingSelection{sources: sources}, err
 	}
 	if archiveCount < len(paths) {
-		return incomingSelection{}, errors.New("sélectionnez le coffre séparément des fichiers et dossiers à chiffrer")
+		return incomingSelection{}, l10n.NewError("sélectionnez le coffre séparément des fichiers et dossiers à chiffrer", "select the vault separately from the files and folders to encrypt")
 	}
 	if archiveCount > 1 {
-		return incomingSelection{}, errors.New("sélectionnez un seul coffre à déchiffrer à la fois")
+		return incomingSelection{}, l10n.NewError("sélectionnez un seul coffre à déchiffrer à la fois", "select one vault to decrypt at a time")
 	}
 
 	mode, err := vault.Inspect(archive)
 	if err != nil {
-		return incomingSelection{}, fmt.Errorf("impossible d’ouvrir le coffre %q : %w", filepath.Base(archive), err)
+		return incomingSelection{}, l10n.Errorf("impossible d’ouvrir le coffre %q : %w", "could not open vault %q: %w", filepath.Base(archive), err)
 	}
 	if expectsParano != (mode == vault.ModeParano) {
-		return incomingSelection{}, fmt.Errorf("l’extension de %q ne correspond pas à l’en-tête du coffre", filepath.Base(archive))
+		return incomingSelection{}, l10n.Errorf("l’extension de %q ne correspond pas à l’en-tête du coffre", "the extension of %q does not match the vault header", filepath.Base(archive))
 	}
 	return incomingSelection{archive: archive, mode: mode}, nil
 }

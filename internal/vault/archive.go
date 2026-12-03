@@ -4,7 +4,6 @@ import (
 	"archive/tar"
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"io/fs"
 	"math"
@@ -12,6 +11,8 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+
+	"github.com/crdffrance/KyberVault/internal/l10n"
 )
 
 func walkSources(ctx context.Context, sources []source, visit func(*os.Root, string, string, fs.FileInfo) error) error {
@@ -48,7 +49,7 @@ func walkSource(ctx context.Context, source source, visit func(*os.Root, string,
 		return err
 	}
 	if !os.SameFile(info, source.info) {
-		return fmt.Errorf("l’élément sélectionné a changé : %q", source.path)
+		return l10n.Errorf("l’élément sélectionné a changé : %q", "the selected item has changed: %q", source.path)
 	}
 	if !source.info.IsDir() {
 		return visit(root, relative, base, info)
@@ -67,7 +68,7 @@ func walkSource(ctx context.Context, source source, visit func(*os.Root, string,
 			return err
 		}
 		if err := supportedSource(info); err != nil {
-			return fmt.Errorf("%q : %w", path.Join(base, name), err)
+			return l10n.Errorf("%q : %w", "%q: %w", path.Join(base, name), err)
 		}
 		archiveName, err := archivePath(path.Join(base, name), info.IsDir())
 		if err != nil {
@@ -82,7 +83,7 @@ func sourceSize(ctx context.Context, sources []source) (int64, error) {
 	err := walkSources(ctx, sources, func(_ *os.Root, _, _ string, info fs.FileInfo) error {
 		if info.Mode().IsRegular() {
 			if info.Size() > math.MaxInt64-total {
-				return errors.New("le lot est trop volumineux")
+				return l10n.NewError("le lot est trop volumineux", "the selection is too large")
 			}
 			total += info.Size()
 		}
@@ -128,7 +129,7 @@ func writeTarFile(archive *tar.Writer, root *os.Root, relative, name string, inf
 		return err
 	}
 	if size != info.Size() || !current.ModTime().Equal(info.ModTime()) {
-		return fmt.Errorf("le fichier a changé pendant le chiffrement : %q", name)
+		return l10n.Errorf("le fichier a changé pendant le chiffrement : %q", "the file changed during encryption: %q", name)
 	}
 	return nil
 }
@@ -143,7 +144,7 @@ func unpackTar(ctx context.Context, input io.Reader, destination *os.Root) error
 		header, err := archive.Next()
 		if err == io.EOF {
 			if len(names) == 0 {
-				return errors.New("ce coffre ne contient aucun fichier ni dossier")
+				return l10n.NewError("ce coffre ne contient aucun fichier ni dossier", "this vault contains no files or folders")
 			}
 			return nil
 		}
@@ -159,11 +160,11 @@ func unpackTar(ctx context.Context, input io.Reader, destination *os.Root) error
 func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, destination *os.Root) error {
 	directory := header.Typeflag == tar.TypeDir
 	if !directory && header.Typeflag != tar.TypeReg {
-		return fmt.Errorf("type de fichier interdit dans le coffre : %q", header.Name)
+		return l10n.Errorf("type de fichier interdit dans le coffre : %q", "file type not allowed in the vault: %q", header.Name)
 	}
 	for attribute := range header.PAXRecords {
 		if strings.HasPrefix(attribute, "GNU.sparse.") {
-			return errors.New("les fichiers TAR creux ne sont pas pris en charge")
+			return l10n.NewError("les fichiers TAR creux ne sont pas pris en charge", "sparse TAR files are not supported")
 		}
 	}
 	name, err := archivePath(header.Name, directory)
@@ -199,7 +200,7 @@ func verifyArchiveEnd(reader io.Reader) error {
 		n, err := reader.Read(block[:])
 		for _, value := range block[:n] {
 			if value != 0 {
-				return errors.New("données supplémentaires après la fin du TAR")
+				return l10n.NewError("données supplémentaires après la fin du TAR", "extra data after the end of the TAR archive")
 			}
 		}
 		if err == io.EOF {
