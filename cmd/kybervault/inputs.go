@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/crdffrance/KyberVault/internal/l10n"
 )
 
 func wrappingLabel(text string) *widget.Label {
@@ -78,7 +79,7 @@ func setVisible(object fyne.CanvasObject, visible bool) {
 
 func localPath(uri fyne.URI) (string, error) {
 	if uri == nil || uri.Scheme() != "file" || uri.Authority() != "" && uri.Authority() != "localhost" {
-		return "", errors.New("Sélectionnez un fichier ou un dossier local.")
+		return "", l10n.NewError("Sélectionnez un fichier ou un dossier local.", "Choose a local file or folder.")
 	}
 	path := uri.Path()
 	if runtime.GOOS == "windows" && len(path) >= 4 && path[0] == '/' && path[2] == ':' {
@@ -86,7 +87,7 @@ func localPath(uri fyne.URI) (string, error) {
 	}
 	path = filepath.FromSlash(path)
 	if !filepath.IsAbs(path) {
-		return "", errors.New("Le chemin sélectionné est introuvable.")
+		return "", l10n.NewError("Le chemin sélectionné est introuvable.", "The selected path could not be found.")
 	}
 	return filepath.Clean(path), nil
 }
@@ -122,6 +123,8 @@ func (d *desktop) pickFile(title string, selected func(string)) {
 		selected(path)
 	}, d.window)
 	picker.SetTitleText(title)
+	picker.SetConfirmText(d.t("Ouvrir", "Open"))
+	picker.SetDismissText(d.t("Annuler", "Cancel"))
 	picker.SetFilter(regularFileFilter{})
 	picker.Resize(fyne.NewSize(640, 430))
 	picker.Show()
@@ -144,6 +147,8 @@ func (d *desktop) pickFolder(title string, selected func(string)) {
 		selected(path)
 	}, d.window)
 	picker.SetTitleText(title)
+	picker.SetConfirmText(d.t("Choisir", "Choose"))
+	picker.SetDismissText(d.t("Annuler", "Cancel"))
 	picker.Resize(fyne.NewSize(640, 430))
 	picker.Show()
 }
@@ -159,12 +164,12 @@ type outputPicker struct {
 
 func newOutputPicker(d *desktop, nameLabel, defaultName string, changed func()) *outputPicker {
 	out := &outputPicker{
-		location: pathLabel("Aucun dossier choisi"),
+		location: pathLabel(d.t("Aucun dossier choisi", "No folder selected")),
 		name:     widget.NewEntry(),
 		suffix:   widget.NewLabel(""),
 	}
-	out.choose = widget.NewButtonWithIcon("Choisir le dossier", theme.FolderOpenIcon(), func() {
-		d.pickFolder("Choisir le dossier de destination", func(path string) {
+	out.choose = widget.NewButtonWithIcon(d.t("Choisir le dossier", "Choose folder"), theme.FolderOpenIcon(), func() {
+		d.pickFolder(d.t("Choisir le dossier de destination", "Choose the destination folder"), func(path string) {
 			out.directory = path
 			out.location.SetText(path)
 			changed()
@@ -185,7 +190,7 @@ func (out *outputPicker) setEnabled(enabled bool) {
 
 func (out *outputPicker) finalPath() (string, error) {
 	if out.directory == "" {
-		return "", errors.New("Choisissez le dossier de destination.")
+		return "", l10n.NewError("Choisissez le dossier de destination.", "Choose the destination folder.")
 	}
 	name, err := validOutputName(out.name.Text, out.suffix.Text)
 	if err != nil {
@@ -203,7 +208,7 @@ func validOutputName(input, suffix string) (string, error) {
 		strings.HasSuffix(name, ".") || strings.HasSuffix(name, " ") ||
 		strings.ContainsAny(name, "/\\<>:\"|?*") || strings.ContainsFunc(name, unicode.IsControl) ||
 		!filepath.IsLocal(name) {
-		return "", errors.New("Choisissez un nom simple pour la destination.")
+		return "", l10n.NewError("Choisissez un nom simple pour la destination.", "Choose a simple name for the destination.")
 	}
 	return name + suffix, nil
 }

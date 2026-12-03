@@ -19,8 +19,8 @@ func (d *desktop) showKeyDialog() {
 	}
 	phrase := widget.NewPasswordEntry()
 	confirm := widget.NewPasswordEntry()
-	saved := widget.NewCheck("J’ai sauvegardé la phrase de la clé", nil)
-	submit := widget.NewButton("Créer la clé", nil)
+	saved := widget.NewCheck(d.t("J’ai sauvegardé la phrase de la clé", "I saved the key passphrase"), nil)
+	submit := widget.NewButton(d.t("Créer la clé", "Create key"), nil)
 	submit.Importance = widget.HighImportance
 	var output *outputPicker
 	refresh := func() {
@@ -28,7 +28,7 @@ func (d *desktop) showKeyDialog() {
 		value := phrase.Text
 		setEnabled(err == nil && value != "" && value == confirm.Text && saved.Checked, submit)
 	}
-	output = newOutputPicker(d, "Nom de la sauvegarde", "Cle-KyberVault", refresh)
+	output = newOutputPicker(d, d.t("Nom de la sauvegarde", "Backup name"), d.t("Cle-KyberVault", "KyberVault-key"), refresh)
 	output.suffix.SetText(".key.age")
 	phrase.OnChanged = func(string) {
 		saved.SetChecked(false)
@@ -36,7 +36,7 @@ func (d *desktop) showKeyDialog() {
 	}
 	confirm.OnChanged = func(string) { refresh() }
 	saved.OnChanged = func(bool) { refresh() }
-	generate := widget.NewButton("Générer une phrase", func() {
+	generate := widget.NewButton(d.t("Générer une phrase", "Generate passphrase"), func() {
 		generated, err := vault.GeneratePassphrase()
 		if err != nil {
 			d.showError(err)
@@ -45,17 +45,17 @@ func (d *desktop) showKeyDialog() {
 		phrase.SetText(generated)
 		confirm.SetText(generated)
 	})
-	copyPhrase := widget.NewButton("Copier", func() { d.copy(phrase.Text) })
+	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() { d.copy(phrase.Text) })
 	box := container.NewVBox(
-		wrappingLabel("La sauvegarde contient votre clé privée. Protégez-la avec une phrase distincte de celles de vos coffres."),
-		field("Phrase de la sauvegarde", container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
-		field("Confirmer la phrase", confirm),
+		wrappingLabel(d.t("La sauvegarde contient votre clé privée. Protégez-la avec une phrase distincte de celles de vos coffres.", "The backup contains your private key. Protect it with a different passphrase from the ones you use for vaults.")),
+		field(d.t("Phrase de la sauvegarde", "Backup passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
+		field(d.t("Confirmer la phrase", "Confirm passphrase"), confirm),
 		container.NewHBox(generate, saved),
-		wrappingLabel("La phrase copiée peut rester dans l’historique du presse-papiers."),
+		wrappingLabel(d.t("La phrase copiée peut rester dans l’historique du presse-papiers.", "A copied passphrase may remain in your clipboard history.")),
 		output.content,
 		container.NewHBox(submit),
 	)
-	popup := dialog.NewCustom("Créer une clé post-quantique", "Fermer", box, d.window)
+	popup := dialog.NewCustom(d.t("Créer une clé post-quantique", "Create a post-quantum key"), d.t("Fermer", "Close"), box, d.window)
 	popup.SetOnClosed(func() {
 		phrase.SetText("")
 		confirm.SetText("")
@@ -78,14 +78,14 @@ func (d *desktop) showKeyDialog() {
 func (d *desktop) createIdentity(path, passphrase string) {
 	var publicKey string
 	d.start(
-		"Création de la clé post-quantique…",
+		d.t("Création de la clé post-quantique…", "Creating the post-quantum key…"),
 		func(ctx context.Context, _ func(vault.Progress)) error {
 			var err error
 			publicKey, err = vault.GenerateIdentity(ctx, path, passphrase)
 			return err
 		},
 		func() { d.showPublicKey(publicKey) },
-		"La sauvegarde chiffrée de la clé privée a été créée.",
+		d.t("La sauvegarde chiffrée de la clé privée a été créée.", "The encrypted private key backup is ready."),
 		filepath.Dir(path),
 	)
 }
@@ -95,17 +95,17 @@ func (d *desktop) showPublicKey(publicKey string) {
 	key := widget.NewEntry()
 	key.SetText(publicKey)
 	key.Disable()
-	copyKey := widget.NewButton("Copier la clé publique", func() { d.copy(publicKey) })
-	exportKey := widget.NewButton("Exporter", nil)
-	useKey := widget.NewButton("Utiliser cette clé", nil)
+	copyKey := widget.NewButton(d.t("Copier la clé publique", "Copy public key"), func() { d.copy(publicKey) })
+	exportKey := widget.NewButton(d.t("Exporter", "Export"), nil)
+	useKey := widget.NewButton(d.t("Utiliser cette clé", "Use this key"), nil)
 	useKey.Importance = widget.HighImportance
 	content := container.NewVBox(
-		wrappingLabel("Partagez la clé publique avec les personnes qui doivent chiffrer un coffre pour vous."),
+		wrappingLabel(d.t("Partagez la clé publique avec les personnes qui doivent chiffrer un coffre pour vous.", "Share the public key with anyone who needs to encrypt a vault for you.")),
 		key,
-		wrappingLabel("Empreinte de la clé : "+fingerprint),
+		wrappingLabel(d.t("Empreinte de la clé · ", "Key fingerprint · ")+fingerprint),
 		container.NewHBox(copyKey, exportKey, useKey),
 	)
-	popup := dialog.NewCustom("Clé publique post-quantique", "Fermer", content, d.window)
+	popup := dialog.NewCustom(d.t("Clé publique post-quantique", "Post-quantum public key"), d.t("Fermer", "Close"), content, d.window)
 	exportKey.OnTapped = func() {
 		popup.Hide()
 		d.exportPublicKey(publicKey)
@@ -122,17 +122,17 @@ func (d *desktop) showPublicKey(publicKey string) {
 }
 
 func (d *desktop) exportPublicKey(publicKey string) {
-	submit := widget.NewButton("Exporter", nil)
+	submit := widget.NewButton(d.t("Exporter", "Export"), nil)
 	submit.Importance = widget.HighImportance
 	var output *outputPicker
 	refresh := func() {
 		_, err := output.finalPath()
 		setEnabled(err == nil, submit)
 	}
-	output = newOutputPicker(d, "Nom de la clé publique", "Cle-publique-KyberVault", refresh)
+	output = newOutputPicker(d, d.t("Nom de la clé publique", "Public key name"), d.t("Cle-publique-KyberVault", "KyberVault-public-key"), refresh)
 	output.suffix.SetText(".txt")
 	box := container.NewVBox(output.content, container.NewHBox(submit))
-	popup := dialog.NewCustom("Exporter la clé publique", "Fermer", box, d.window)
+	popup := dialog.NewCustom(d.t("Exporter la clé publique", "Export public key"), d.t("Fermer", "Close"), box, d.window)
 	submit.OnTapped = func() {
 		path, err := output.finalPath()
 		if err != nil {
@@ -144,7 +144,7 @@ func (d *desktop) exportPublicKey(publicKey string) {
 			return
 		}
 		popup.Hide()
-		dialog.ShowInformation("Clé publique exportée", path, d.window)
+		dialog.ShowInformation(d.t("Clé publique exportée", "Public key exported"), path, d.window)
 	}
 	refresh()
 	popup.Resize(fyne.NewSize(525, 240))

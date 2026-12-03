@@ -1,8 +1,6 @@
 package vault
 
 import (
-	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"path"
@@ -11,6 +9,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/crdffrance/KyberVault/internal/l10n"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 )
@@ -35,14 +34,14 @@ func NormalizeSources(paths []string) ([]string, error) {
 
 func selectedSources(paths []string) ([]source, error) {
 	if len(paths) == 0 {
-		return nil, errors.New("ajoutez au moins un fichier ou un dossier")
+		return nil, l10n.NewError("ajoutez au moins un fichier ou un dossier", "add at least one file or folder")
 	}
 	sources := make([]source, 0, len(paths))
 	seen := make(map[string]bool)
 	directories := make(map[string]bool)
 	for _, name := range paths {
 		if name == "" {
-			return nil, errors.New("le chemin d’un élément est vide")
+			return nil, l10n.NewError("le chemin d’un élément est vide", "an item has an empty path")
 		}
 		absolute, err := filepath.Abs(name)
 		if err != nil {
@@ -53,7 +52,7 @@ func selectedSources(paths []string) ([]source, error) {
 			return nil, err
 		}
 		if err := supportedSource(info); err != nil {
-			return nil, fmt.Errorf("%q : %w", absolute, err)
+			return nil, l10n.Errorf("%q : %w", "%q: %w", absolute, err)
 		}
 		// Resolve aliases of the parent so duplicate selections and output
 		// containment checks use the same path.
@@ -79,11 +78,11 @@ func selectedSources(paths []string) ([]source, error) {
 		}
 		base := filepath.Base(source.path)
 		if !portableComponent(base) {
-			return nil, fmt.Errorf("nom incompatible entre plateformes : %q", base)
+			return nil, l10n.Errorf("nom incompatible entre plateformes : %q", "name is not compatible across platforms: %q", base)
 		}
 		key := portableKey(base)
 		if names[key] {
-			return nil, fmt.Errorf("plusieurs éléments portent le nom %q", base)
+			return nil, l10n.Errorf("plusieurs éléments portent le nom %q", "multiple items have the name %q", base)
 		}
 		names[key] = true
 		selected = append(selected, source)
@@ -122,7 +121,7 @@ func directoryContains(directory fs.FileInfo, child string) (bool, error) {
 
 func supportedSource(info fs.FileInfo) error {
 	if isLink(info) || (!info.IsDir() && !info.Mode().IsRegular()) {
-		return errors.New("les liens et les fichiers spéciaux sont exclus")
+		return l10n.NewError("les liens et les fichiers spéciaux sont exclus", "links and special files are not supported")
 	}
 	return nil
 }
@@ -132,11 +131,11 @@ func archivePath(name string, directory bool) (string, error) {
 		name = strings.TrimSuffix(name, "/")
 	}
 	if name == "." || !fs.ValidPath(name) {
-		return "", fmt.Errorf("chemin interdit dans le coffre : %q", name)
+		return "", l10n.Errorf("chemin interdit dans le coffre : %q", "path not allowed in the vault: %q", name)
 	}
 	for component := range strings.SplitSeq(name, "/") {
 		if !portableComponent(component) {
-			return "", fmt.Errorf("nom incompatible entre plateformes : %q", component)
+			return "", l10n.Errorf("nom incompatible entre plateformes : %q", "name is not compatible across platforms: %q", component)
 		}
 	}
 	return name, nil
@@ -188,14 +187,14 @@ func (names archiveNames) add(name string, directory bool) error {
 	for parent, parentKey := path.Dir(name), path.Dir(key); parent != "."; parent, parentKey = path.Dir(parent), path.Dir(parentKey) {
 		entry, found := names[parentKey]
 		if found && (entry.name != parent || !entry.directory) {
-			return fmt.Errorf("collision de noms dans le coffre : %q", parent)
+			return l10n.Errorf("collision de noms dans le coffre : %q", "conflicting name in the vault: %q", parent)
 		}
 		if !found {
 			names[parentKey] = archiveEntry{name: parent, directory: true}
 		}
 	}
 	if entry, found := names[key]; found && (entry.name != name || entry.directory != directory || entry.explicit) {
-		return fmt.Errorf("collision de noms dans le coffre : %q", name)
+		return l10n.Errorf("collision de noms dans le coffre : %q", "conflicting name in the vault: %q", name)
 	}
 	names[key] = archiveEntry{name: name, directory: directory, explicit: true}
 	return nil

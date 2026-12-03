@@ -31,6 +31,8 @@ type encryptView struct {
 	sourceCount   *widget.Label
 
 	mode         vault.Mode
+	protection   *widget.Select
+	keyControls  *fyne.Container
 	parano       *widget.Check
 	paranoPhrase string
 	recipient    string
@@ -54,32 +56,64 @@ func newEncryptView(d *desktop) *encryptView {
 	e.selection = container.NewVBox(e.sourceCount, e.sourceScroll)
 	e.selection.Hide()
 
-	e.keyState = pathLabel("")
-	e.chooseKey = widget.NewButton("Choisir une clé", e.showRecipientDialog)
-	e.parano = widget.NewCheck("Mode Parano", func(enabled bool) {
-		e.mode = vault.ModeHybrid
-		if enabled {
-			e.mode = vault.ModeParano
-		} else {
-			e.paranoPhrase = ""
+	keyMode := d.t("Clé post-quantique", "Post-quantum key")
+	passphraseMode := d.t("Phrase secrète", "Passphrase")
+	e.protection = widget.NewSelect([]string{keyMode, passphraseMode}, func(selected string) {
+		if selected == passphraseMode && e.mode != vault.ModePassphrase {
+			e.setProtectionMode(vault.ModePassphrase)
+		} else if selected == keyMode && e.mode == vault.ModePassphrase {
+			e.setProtectionMode(vault.ModeHybrid)
 		}
-		e.refresh()
+	})
+	protectionLabel := widget.NewLabelWithStyle(d.t("Protection", "Protection"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	protectionRow := container.NewBorder(nil, nil, protectionLabel, nil, e.protection)
+	e.keyState = pathLabel("")
+	e.chooseKey = widget.NewButton(d.t("Choisir une clé", "Choose a key"), e.showRecipientDialog)
+	e.parano = widget.NewCheck(d.t("Mode Parano", "Parano mode"), func(enabled bool) {
+		if e.mode == vault.ModePassphrase || enabled == (e.mode == vault.ModeParano) {
+			return
+		}
+		if enabled {
+			e.setProtectionMode(vault.ModeParano)
+		} else {
+			e.setProtectionMode(vault.ModeHybrid)
+		}
 	})
 	keyRow := container.NewBorder(nil, nil, nil, e.chooseKey, e.keyState)
-	paranoRow := container.NewBorder(nil, nil, e.parano, nil, wrappingLabel("Ajoute une phrase secrète au coffre."))
+	paranoRow := container.NewBorder(nil, nil, e.parano, nil, wrappingLabel(d.t("Ajoute une phrase secrète au coffre.", "Adds a passphrase to the vault.")))
+	e.keyControls = container.NewVBox(keyRow, paranoRow)
 
-	e.output = newOutputPicker(d, "Nom du coffre", "Coffre", e.refresh)
+	e.output = newOutputPicker(d, d.t("Nom du coffre", "Vault name"), d.t("Coffre", "Vault"), e.refresh)
 	e.outputState = pathLabel("")
-	e.changeOutput = widget.NewButton("Modifier", e.showDestinationDialog)
+	e.changeOutput = widget.NewButton(d.t("Modifier", "Edit"), e.showDestinationDialog)
 	outputRow := container.NewBorder(nil, nil, nil, e.changeOutput, e.outputState)
-	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(keyRow, paranoRow, widget.NewSeparator(), outputRow)))
+	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, widget.NewSeparator(), outputRow)))
 
-	e.submit = widget.NewButton("Chiffrer", e.submitEncrypt)
+	e.submit = widget.NewButton(d.t("Chiffrer", "Encrypt"), e.submitEncrypt)
 	e.submit.Importance = widget.HighImportance
 	e.actionHint = wrappingLabel("")
 	e.action = container.NewBorder(nil, nil, nil, e.submit, e.actionHint)
-	e.refresh()
+	e.setProtectionMode(vault.ModeHybrid)
 	return e
+}
+
+func (e *encryptView) setProtectionMode(mode vault.Mode) {
+	d := e.desktop
+	label := d.t("Clé post-quantique", "Post-quantum key")
+	if mode == vault.ModePassphrase {
+		label = d.t("Phrase secrète", "Passphrase")
+	} else if mode != vault.ModeParano {
+		mode = vault.ModeHybrid
+	}
+	if e.mode != mode {
+		e.paranoPhrase = ""
+	}
+	e.mode = mode
+	if e.protection.Selected != label {
+		e.protection.SetSelected(label)
+	}
+	e.parano.SetChecked(mode == vault.ModeParano)
+	e.refresh()
 }
 
 func (e *encryptView) addSources(paths []string) error {
@@ -114,12 +148,13 @@ func (e *encryptView) clearSources() {
 }
 
 func (e *encryptView) refreshSources() {
+	d := e.desktop
 	e.list.RemoveAll()
 	e.removeButtons = nil
 	setVisible(e.selection, len(e.sources) != 0)
 	if !e.outputCustomized {
 		e.output.directory = ""
-		e.output.location.SetText("Aucun dossier choisi")
+		e.output.location.SetText(d.t("Aucun dossier choisi", "No folder selected"))
 		if len(e.sources) != 0 {
 			e.output.directory = filepath.Dir(e.sources[0])
 			e.output.location.SetText(e.output.directory)
@@ -129,18 +164,18 @@ func (e *encryptView) refreshSources() {
 		e.sourceCount.SetText("")
 		return
 	}
-	count := "1 élément sélectionné"
+	count := d.t("1 élément sélectionné", "1 item selected")
 	if len(e.sources) > 1 {
-		count = fmt.Sprintf("%d éléments sélectionnés", len(e.sources))
+		count = fmt.Sprintf(d.t("%d éléments sélectionnés", "%d items selected"), len(e.sources))
 	}
 	e.sourceCount.SetText(count)
 	for index, path := range e.sources {
-		icon, kind := theme.FileIcon(), "Fichier"
+		icon, kind := theme.FileIcon(), d.t("Fichier", "File")
 		if e.directories[path] {
-			icon, kind = theme.FolderIcon(), "Dossier"
+			icon, kind = theme.FolderIcon(), d.t("Dossier", "Folder")
 		}
 		label := pathLabel(filepath.Base(path) + "  ·  " + kind)
-		remove := widget.NewButton("Retirer", func() {
+		remove := widget.NewButton(d.t("Retirer", "Remove"), func() {
 			if e.desktop.job != nil {
 				return
 			}
@@ -183,7 +218,7 @@ func (e *encryptView) showRecipientDialog() {
 	entry.SetPlaceHolder("age1pq1…")
 	entry.SetText(e.recipient)
 	fingerprint := wrappingLabel("")
-	useKey := widget.NewButton("Utiliser cette clé", nil)
+	useKey := widget.NewButton(d.t("Utiliser cette clé", "Use this key"), nil)
 	useKey.Importance = widget.HighImportance
 	update := func(value string) {
 		mark, err := vault.RecipientFingerprint(strings.TrimSpace(value))
@@ -192,22 +227,22 @@ func (e *encryptView) showRecipientDialog() {
 		case value == "":
 			fingerprint.SetText("")
 		case err != nil:
-			fingerprint.SetText("Clé publique post-quantique invalide.")
+			fingerprint.SetText(d.t("Clé publique post-quantique invalide.", "Invalid post-quantum public key."))
 		default:
-			fingerprint.SetText("Empreinte de la clé : " + mark)
+			fingerprint.SetText(d.t("Empreinte de la clé : ", "Key fingerprint: ") + mark)
 		}
 	}
 	entry.OnChanged = update
 	update(entry.Text)
-	importKey := widget.NewButton("Importer un fichier", func() { e.pickRecipient(entry.SetText) })
-	createKey := widget.NewButton("Créer une clé", nil)
+	importKey := widget.NewButton(d.t("Importer un fichier", "Import a file"), func() { e.pickRecipient(entry.SetText) })
+	createKey := widget.NewButton(d.t("Créer une clé", "Create a key"), nil)
 	box := container.NewVBox(
-		field("Clé publique du destinataire", entry),
+		field(d.t("Clé publique du destinataire", "Recipient’s public key"), entry),
 		fingerprint,
 		container.NewHBox(importKey, createKey),
 		container.NewHBox(useKey),
 	)
-	popup := dialog.NewCustom("Choisir une clé", "Fermer", box, d.window)
+	popup := dialog.NewCustom(d.t("Choisir une clé", "Choose a key"), d.t("Fermer", "Close"), box, d.window)
 	createKey.OnTapped = func() {
 		popup.Hide()
 		d.showKeyDialog()
@@ -225,25 +260,26 @@ func (e *encryptView) showRecipientDialog() {
 }
 
 func (e *encryptView) pickRecipient(selected func(string)) {
-	e.desktop.pickFile("Importer une clé publique", func(path string) {
+	d := e.desktop
+	d.pickFile(d.t("Importer une clé publique", "Import a public key"), func(path string) {
 		file, err := os.Open(path)
 		if err != nil {
-			e.desktop.showError(err)
+			d.showError(err)
 			return
 		}
 		const maxSize = 16 * 1024
 		key, readErr := io.ReadAll(io.LimitReader(file, maxSize+1))
 		if err := errors.Join(readErr, file.Close()); err != nil {
-			e.desktop.showError(err)
+			d.showError(err)
 			return
 		}
 		if len(key) > maxSize {
-			e.desktop.showError(errors.New("Le fichier de clé publique est trop volumineux."))
+			d.showError(errors.New(d.t("Le fichier de clé publique est trop volumineux.", "The public key file is too large.")))
 			return
 		}
 		recipient := strings.TrimSpace(string(key))
 		if _, err := vault.RecipientFingerprint(recipient); err != nil {
-			e.desktop.showError(errors.New("Le fichier ne contient pas une clé publique post-quantique valide."))
+			d.showError(errors.New(d.t("Le fichier ne contient pas une clé publique post-quantique valide.", "The file does not contain a valid post-quantum public key.")))
 			return
 		}
 		selected(recipient)
@@ -256,17 +292,18 @@ func (e *encryptView) showDestinationDialog() {
 		return
 	}
 	var draft *outputPicker
-	confirm := widget.NewButton("Utiliser cette destination", nil)
+	confirm := widget.NewButton(d.t("Utiliser cette destination", "Use this destination"), nil)
 	confirm.Importance = widget.HighImportance
 	validate := func() {
 		_, err := draft.finalPath()
 		setEnabled(err == nil, confirm)
 	}
-	draft = newOutputPicker(d, "Nom du coffre", e.output.name.Text, validate)
+	draft = newOutputPicker(d, d.t("Nom du coffre", "Vault name"), e.output.name.Text, validate)
 	draft.directory = e.output.directory
 	draft.location.SetText(e.output.location.Text)
 	draft.suffix.SetText(e.output.suffix.Text)
-	popup := dialog.NewCustom("Destination du coffre", "Fermer", container.NewVBox(draft.content, container.NewHBox(confirm)), d.window)
+	popup := dialog.NewCustom(d.t("Destination du coffre", "Vault destination"), d.t("Fermer", "Close"),
+		container.NewVBox(draft.content, container.NewHBox(confirm)), d.window)
 	confirm.OnTapped = func() {
 		path, err := draft.finalPath()
 		if err != nil {
@@ -291,16 +328,20 @@ func (e *encryptView) setOutputPath(path string) {
 }
 
 func (e *encryptView) refresh() {
-	busy := e.desktop.job != nil
-	setEnabled(!busy, e.chooseKey, e.parano, e.changeOutput)
+	d := e.desktop
+	busy := d.job != nil
+	keyMode := e.mode != vault.ModePassphrase
+	setVisible(e.keyControls, keyMode)
+	setEnabled(!busy, e.protection, e.changeOutput)
+	setEnabled(!busy && keyMode, e.chooseKey, e.parano)
 	setEnabled(!busy, e.removeButtons...)
 	if e.recipient == "" {
-		e.keyState.SetText("Aucune clé publique sélectionnée")
-		e.chooseKey.SetText("Choisir une clé")
+		e.keyState.SetText(d.t("Aucune clé publique sélectionnée", "No public key selected"))
+		e.chooseKey.SetText(d.t("Choisir une clé", "Choose a key"))
 	} else {
 		short := strings.SplitN(e.fingerprint, " ", 3)
-		e.keyState.SetText("Clé post-quantique · " + strings.Join(short[:min(len(short), 2)], " "))
-		e.chooseKey.SetText("Changer la clé")
+		e.keyState.SetText(d.t("Clé post-quantique · ", "Post-quantum key · ") + strings.Join(short[:min(len(short), 2)], " "))
+		e.chooseKey.SetText(d.t("Changer la clé", "Change key"))
 	}
 
 	suffix := ".tar.age"
@@ -312,17 +353,17 @@ func (e *encryptView) refresh() {
 	if outputErr == nil {
 		e.outputState.SetText(filepath.Base(path) + "  —  " + filepath.Dir(path))
 	} else {
-		e.outputState.SetText("Aucune destination choisie")
+		e.outputState.SetText(d.t("Aucune destination choisie", "No destination selected"))
 	}
 
 	var invalid string
 	switch {
 	case len(e.sources) == 0:
-		invalid = "Ajoutez au moins un fichier ou un dossier."
-	case e.recipient == "":
-		invalid = "Choisissez la clé publique du destinataire."
+		invalid = d.t("Ajoutez au moins un fichier ou un dossier.", "Add at least one file or folder.")
+	case keyMode && e.recipient == "":
+		invalid = d.t("Choisissez la clé publique du destinataire.", "Choose the recipient’s public key.")
 	case outputErr != nil:
-		invalid = outputErr.Error()
+		invalid = d.errorText(outputErr)
 	}
 	e.actionHint.SetText(invalid)
 	setVisible(e.actionHint, invalid != "")
@@ -342,13 +383,81 @@ func (e *encryptView) submitEncrypt() {
 		Sources:     slices.Clone(e.sources),
 		Destination: path,
 		Mode:        e.mode,
-		Recipient:   e.recipient,
 	}
+	if e.mode == vault.ModePassphrase {
+		e.confirmPassphrase(req)
+		return
+	}
+	req.Recipient = e.recipient
 	if e.mode == vault.ModeParano {
 		e.confirmParano(req)
 		return
 	}
 	e.run(req)
+}
+
+func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
+	d := e.desktop
+	phrase := widget.NewPasswordEntry()
+	confirm := widget.NewPasswordEntry()
+	start := widget.NewButton(d.t("Chiffrer", "Encrypt"), nil)
+	start.Importance = widget.HighImportance
+	copyNotice := wrappingLabel(d.t("La phrase copiée peut rester dans l’historique du presse-papiers.",
+		"The copied passphrase may remain in clipboard history."))
+	copyNotice.Hide()
+	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() {
+		d.copy(phrase.Text)
+		copyNotice.Show()
+	})
+	generate := widget.NewButton(d.t("Générer une phrase", "Generate a passphrase"), func() {
+		value, err := vault.GeneratePassphrase()
+		if err != nil {
+			d.showError(err)
+			return
+		}
+		phrase.SetText(value)
+		confirm.SetText(value)
+	})
+	matches := func() bool {
+		return strings.TrimSpace(phrase.Text) != "" && phrase.Text == confirm.Text
+	}
+	validate := func(string) {
+		setEnabled(matches(), start)
+		setEnabled(strings.TrimSpace(phrase.Text) != "", copyPhrase)
+	}
+	phrase.OnChanged = func(value string) {
+		copyNotice.Hide()
+		validate(value)
+	}
+	confirm.OnChanged = validate
+	validate("")
+
+	box := container.NewVBox(
+		wrappingLabel(d.t("Conservez cette phrase pour pouvoir ouvrir le coffre.", "Keep this passphrase to open the vault.")),
+		field(d.t("Phrase secrète", "Passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
+		field(d.t("Confirmer la phrase", "Confirm passphrase"), confirm),
+		copyNotice,
+		container.NewHBox(generate, start),
+	)
+	popup := dialog.NewCustom(d.t("Phrase du coffre", "Vault passphrase"), d.t("Fermer", "Close"), box, d.window)
+	popup.SetOnClosed(func() {
+		phrase.OnChanged = nil
+		confirm.OnChanged = nil
+		phrase.SetText("")
+		confirm.SetText("")
+	})
+	start.OnTapped = func() {
+		if !matches() {
+			return
+		}
+		request := req
+		request.Passphrase = phrase.Text
+		popup.Hide()
+		e.run(request)
+	}
+	popup.Resize(fyne.NewSize(520, 285))
+	popup.Show()
+	d.window.Canvas().Focus(phrase)
 }
 
 func (e *encryptView) confirmParano(req vault.EncryptRequest) {
@@ -365,40 +474,46 @@ func (e *encryptView) confirmParano(req vault.EncryptRequest) {
 	phrase := widget.NewPasswordEntry()
 	phrase.SetText(secret)
 	phrase.OnChanged = func(string) { phrase.SetText(secret) }
-	copyPhrase := widget.NewButton("Copier", func() { d.copy(secret) })
-	start := widget.NewButton("Chiffrer", nil)
+	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() { d.copy(secret) })
+	start := widget.NewButton(d.t("Chiffrer", "Encrypt"), nil)
 	start.Importance = widget.HighImportance
 	start.Disable()
-	saved := widget.NewCheck("J’ai sauvegardé cette phrase séparément", func(checked bool) { setEnabled(checked, start) })
+	saved := widget.NewCheck(d.t("J’ai sauvegardé cette phrase séparément", "I’ve saved this passphrase separately"),
+		func(checked bool) { setEnabled(checked, start) })
 	box := container.NewVBox(
-		wrappingLabel("Pour restaurer ce coffre, vous devrez présenter cette phrase et la clé privée du destinataire."),
-		field("Phrase générée pour ce coffre", container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
-		wrappingLabel("La phrase copiée peut rester dans l’historique du presse-papiers."),
+		wrappingLabel(d.t("Pour restaurer ce coffre, vous devrez présenter cette phrase et la clé privée du destinataire.",
+			"Opening this vault requires the passphrase and the recipient’s private key.")),
+		field(d.t("Phrase générée pour ce coffre", "Generated passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
+		wrappingLabel(d.t("La phrase copiée peut rester dans l’historique du presse-papiers.",
+			"The copied passphrase may remain in clipboard history.")),
 		saved,
 		container.NewHBox(start),
 	)
-	popup := dialog.NewCustom("Sauvegarder la phrase Parano", "Fermer", box, d.window)
+	popup := dialog.NewCustom(d.t("Sauvegarder la phrase Parano", "Save the Parano passphrase"), d.t("Fermer", "Close"), box, d.window)
 	popup.SetOnClosed(func() {
+		secret = ""
 		phrase.OnChanged = nil
 		phrase.SetText("")
 	})
 	start.OnTapped = func() {
-		req.Passphrase = secret
+		request := req
+		request.Passphrase = secret
 		popup.Hide()
-		e.run(req)
+		e.run(request)
 	}
 	popup.Resize(fyne.NewSize(550, 265))
 	popup.Show()
 }
 
 func (e *encryptView) run(req vault.EncryptRequest) {
-	e.desktop.start(
-		"Préparation du coffre…",
+	d := e.desktop
+	d.start(
+		d.t("Préparation du coffre…", "Preparing the vault…"),
 		func(ctx context.Context, progress func(vault.Progress)) error {
 			return vault.Encrypt(ctx, req, progress)
 		},
 		func() { e.paranoPhrase = "" },
-		"Coffre créé. Vos sources sont toujours à leur emplacement.",
+		d.t("Coffre créé. Vos sources sont toujours à leur emplacement.", "Vault created. The source files are still in place."),
 		filepath.Dir(req.Destination),
 	)
 }
