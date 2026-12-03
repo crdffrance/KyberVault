@@ -399,6 +399,7 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 	d := e.desktop
 	phrase := widget.NewPasswordEntry()
 	confirm := widget.NewPasswordEntry()
+	saved := widget.NewCheck(d.t("J’ai sauvegardé cette phrase", "I have saved this passphrase"), nil)
 	start := widget.NewButton(d.t("Chiffrer", "Encrypt"), nil)
 	start.Importance = widget.HighImportance
 	copyNotice := wrappingLabel(d.t("La phrase copiée peut rester dans l’historique du presse-papiers.",
@@ -418,7 +419,7 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 		confirm.SetText(value)
 	})
 	matches := func() bool {
-		return strings.TrimSpace(phrase.Text) != "" && phrase.Text == confirm.Text
+		return strings.TrimSpace(phrase.Text) != "" && phrase.Text == confirm.Text && saved.Checked
 	}
 	validate := func(string) {
 		setEnabled(matches(), start)
@@ -426,16 +427,20 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 	}
 	phrase.OnChanged = func(value string) {
 		copyNotice.Hide()
+		saved.SetChecked(false)
 		validate(value)
 	}
 	confirm.OnChanged = validate
+	saved.OnChanged = func(bool) { validate(phrase.Text) }
 	validate("")
 
 	box := container.NewVBox(
-		wrappingLabel(d.t("Conservez cette phrase pour pouvoir ouvrir le coffre.", "Keep this passphrase to open the vault.")),
+		wrappingLabel(d.t("Ce mode repose sur votre phrase, sans clé publique post-quantique. Préférez la phrase générée et conservez-la pour ouvrir le coffre.",
+			"This mode relies on your passphrase, without a post-quantum public key. Prefer the generated phrase and keep it to open the vault.")),
 		field(d.t("Phrase secrète", "Passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
 		field(d.t("Confirmer la phrase", "Confirm passphrase"), confirm),
 		copyNotice,
+		saved,
 		container.NewHBox(generate, start),
 	)
 	popup := dialog.NewCustom(d.t("Phrase du coffre", "Vault passphrase"), d.t("Fermer", "Close"), box, d.window)
@@ -454,7 +459,7 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 		popup.Hide()
 		e.run(request)
 	}
-	popup.Resize(fyne.NewSize(520, 285))
+	popup.Resize(fyne.NewSize(540, 335))
 	popup.Show()
 	d.window.Canvas().Focus(phrase)
 }
