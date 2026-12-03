@@ -16,6 +16,18 @@ On Windows, use the MSYS2 UCRT64 Bash shell with `mingw-w64-ucrt-x86_64-gcc` and
 
 The `dist/` directory contains an `.exe` on Windows, an `.app` bundle in a `.tar.gz` archive on macOS, or a `.deb` and a portable `.tar.gz` archive on Linux. For a stable build, the release workflow signs the `.exe` and packages each `.app` in a signed and notarized `.dmg`.
 
+## Publish a version
+
+After configuring the signing environments below, push a protected `vX.Y.Z` tag pointing to a verified commit on `main`. For example, to publish `v1.2.3` from the current `origin/main`, run these commands as a release maintainer.
+
+```sh
+git fetch origin main
+git tag -a v1.2.3 origin/main -m 'KyberVault v1.2.3'
+git push origin refs/tags/v1.2.3
+```
+
+The **Signed release** workflow checks the signing settings before running the native builds. It publishes only after all signatures, notarization, attestations and uploaded checksums have been verified or generated as applicable. To restart the workflow for an existing tag that includes it, run `gh workflow run release.yml --ref v1.2.3`. [GitHub CLI reference](https://cli.github.com/manual/gh_workflow_run)
+
 ## Repository settings
 
 - Protect `main` and require the four CI checks. Enable two repository rulesets matching `v*` tags. The first restricts tag creation to release maintainers. The second blocks tag updates and deletions. Leave the bypass list empty for the second ruleset.
@@ -54,9 +66,10 @@ The workflow uses a temporary keychain to sign the application with the Hardened
 
 ## Verify a release
 
-The workflow generates `SHA256SUMS` and GitHub attestations after signing. It publishes the release once the draft contains all five packages, the license, and `NOTICE`. A rerun can resume uploading those files while the release is still a draft. Use a new version tag to supersede a published release.
+The workflow generates `SHA256SUMS` and GitHub’s signed provenance attestations for all release files, including the two Linux packages. It compares GitHub’s SHA-256 digests with the local files before publishing the draft. A rerun can resume uploading those files while the release is still a draft. Use a new version tag to supersede a published release. [GitHub artifact attestations](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
 
 ```sh
 sha256sum --check SHA256SUMS
-gh attestation verify KyberVault-vX.Y.Z-linux-amd64.deb --repo crdffrance/KyberVault
+gh attestation verify KyberVault-vX.Y.Z-linux-amd64.deb --repo crdffrance/KyberVault \
+  --signer-workflow crdffrance/KyberVault/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
 ```

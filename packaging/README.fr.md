@@ -16,6 +16,18 @@ Sous Windows, utiliser le Bash de MSYS2 UCRT64 avec `mingw-w64-ucrt-x86_64-gcc` 
 
 Le dossier `dist/` contient un `.exe` sous Windows, une application `.app` dans une archive `.tar.gz` sous macOS, ou un `.deb` et une archive portable `.tar.gz` sous Linux. Pour une version stable, la chaîne de publication signe le `.exe` et transforme chaque `.app` en `.dmg` signé et notarisé.
 
+## Publier une version
+
+Après avoir configuré les environnements de signature ci-dessous, pousser un tag protégé `vX.Y.Z` sur un commit validé de `main`. Pour publier `v1.2.3` depuis l’état actuel de `origin/main`, exécuter ces commandes avec un compte habilité à publier.
+
+```sh
+git fetch origin main
+git tag -a v1.2.3 origin/main -m 'KyberVault v1.2.3'
+git push origin refs/tags/v1.2.3
+```
+
+Le workflow **Signed release** vérifie les paramètres de signature avant de compiler les paquets natifs. Il publie une fois les signatures et la notarisation vérifiées, les attestations créées et les sommes SHA-256 des fichiers téléversés contrôlées. Pour le redémarrer sur un tag existant qui contient ce workflow, exécuter `gh workflow run release.yml --ref v1.2.3`. [Référence GitHub CLI](https://cli.github.com/manual/gh_workflow_run)
+
 ## Réglages du dépôt
 
 - Protéger `main` et rendre les quatre vérifications CI obligatoires. Activer deux rulesets de dépôt qui ciblent `v*`. Le premier réserve la création des tags aux responsables de publication. Le second interdit leur modification et leur suppression. Laisser la liste des exceptions de ce second ruleset vide.
@@ -54,9 +66,10 @@ Le trousseau temporaire sert à signer l’application avec le Hardened Runtime 
 
 ## Vérification d’une version
 
-Le workflow génère `SHA256SUMS` et les attestations GitHub après signature. Il publie la version lorsque les cinq paquets, la licence et le fichier `NOTICE` sont présents dans le brouillon. Une relance peut reprendre l’envoi de ces mêmes fichiers tant que la version est en brouillon. Une version publiée se remplace par un nouveau tag de version.
+Le workflow génère `SHA256SUMS` et les attestations de provenance signées par GitHub pour tous les fichiers, y compris les deux paquets Linux. Il compare les empreintes SHA-256 calculées par GitHub à celles des fichiers locaux avant de publier le brouillon. Une relance peut reprendre l’envoi de ces mêmes fichiers tant que la version est en brouillon. Une version publiée se remplace par un nouveau tag de version. [Attestations de provenance GitHub](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations)
 
 ```sh
 sha256sum --check SHA256SUMS
-gh attestation verify KyberVault-vX.Y.Z-linux-amd64.deb --repo crdffrance/KyberVault
+gh attestation verify KyberVault-vX.Y.Z-linux-amd64.deb --repo crdffrance/KyberVault \
+  --signer-workflow crdffrance/KyberVault/.github/workflows/release.yml --source-ref refs/tags/vX.Y.Z
 ```
