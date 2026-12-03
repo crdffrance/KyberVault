@@ -150,8 +150,11 @@ func (d *desktop) mainMenu() *fyne.MainMenu {
 		d.t("Fichier", "File"),
 		filePicker,
 		fyne.NewMenuItem(d.t("Ajouter un dossier…", "Add a folder…"), d.chooseFolder),
+		fyne.NewMenuItem(d.t("Signer un coffre…", "Sign a vault…"), d.chooseVaultToSign),
 	)
-	keys := fyne.NewMenu(d.t("Clés", "Keys"), fyne.NewMenuItem(d.t("Créer une clé post-quantique…", "Create a post-quantum key…"), d.showKeyDialog))
+	keys := fyne.NewMenu(d.t("Clés", "Keys"),
+		fyne.NewMenuItem(d.t("Créer une clé post-quantique…", "Create a post-quantum key…"), d.showKeyDialog),
+		fyne.NewMenuItem(d.t("Créer une clé de signature…", "Create a signing key…"), d.showSigningKeyDialog))
 	return fyne.NewMainMenu(file, keys, d.languageMenu())
 }
 

@@ -14,6 +14,14 @@ import (
 )
 
 func (d *desktop) showKeyDialog() {
+	d.showKeyDialogWithPurpose(false)
+}
+
+func (d *desktop) showRecoveryKeyDialog() {
+	d.showKeyDialogWithPurpose(true)
+}
+
+func (d *desktop) showKeyDialogWithPurpose(recovery bool) {
 	if d.job != nil {
 		return
 	}
@@ -28,7 +36,11 @@ func (d *desktop) showKeyDialog() {
 		value := phrase.Text
 		setEnabled(err == nil && value != "" && value == confirm.Text && saved.Checked, submit)
 	}
-	output = newOutputPicker(d, d.t("Nom de la sauvegarde", "Backup name"), d.t("Cle-KyberVault", "KyberVault-key"), refresh)
+	defaultName := d.t("Cle-KyberVault", "KyberVault-key")
+	if recovery {
+		defaultName = d.t("Cle-secours-KyberVault", "KyberVault-recovery-key")
+	}
+	output = newOutputPicker(d, d.t("Nom de la sauvegarde", "Backup name"), defaultName, refresh)
 	output.suffix.SetText(".key.age")
 	phrase.OnChanged = func(string) {
 		saved.SetChecked(false)
@@ -68,14 +80,15 @@ func (d *desktop) showKeyDialog() {
 		}
 		passphrase := phrase.Text
 		popup.Hide()
-		d.createIdentity(path, passphrase)
+		d.createIdentity(path, passphrase, recovery)
 	}
 	refresh()
 	popup.Resize(fyne.NewSize(570, 405))
 	popup.Show()
+	generate.OnTapped()
 }
 
-func (d *desktop) createIdentity(path, passphrase string) {
+func (d *desktop) createIdentity(path, passphrase string, recovery bool) {
 	var publicKey string
 	d.start(
 		d.t("Création de la clé post-quantique…", "Creating the post-quantum key…"),
@@ -84,20 +97,24 @@ func (d *desktop) createIdentity(path, passphrase string) {
 			publicKey, err = vault.GenerateIdentity(ctx, path, passphrase)
 			return err
 		},
-		func() { d.showPublicKey(publicKey) },
+		func() { d.showPublicKey(publicKey, recovery) },
 		d.t("La sauvegarde chiffrée de la clé privée a été créée.", "The encrypted private key backup is ready."),
 		filepath.Dir(path),
 	)
 }
 
-func (d *desktop) showPublicKey(publicKey string) {
+func (d *desktop) showPublicKey(publicKey string, recovery bool) {
 	fingerprint, _ := vault.RecipientFingerprint(publicKey)
 	key := widget.NewEntry()
 	key.SetText(publicKey)
 	key.Disable()
 	copyKey := widget.NewButton(d.t("Copier la clé publique", "Copy public key"), func() { d.copy(publicKey) })
 	exportKey := widget.NewButton(d.t("Exporter", "Export"), nil)
-	useKey := widget.NewButton(d.t("Utiliser cette clé", "Use this key"), nil)
+	useLabel := d.t("Utiliser cette clé", "Use this key")
+	if recovery {
+		useLabel = d.t("Utiliser comme clé de secours", "Use as recovery key")
+	}
+	useKey := widget.NewButton(useLabel, nil)
 	useKey.Importance = widget.HighImportance
 	content := container.NewVBox(
 		wrappingLabel(d.t("Partagez la clé publique avec les personnes qui doivent chiffrer un coffre pour vous.", "Share the public key with anyone who needs to encrypt a vault for you.")),
@@ -113,7 +130,13 @@ func (d *desktop) showPublicKey(publicKey string) {
 		d.exportPublicKey(publicKey)
 	}
 	useKey.OnTapped = func() {
-		if err := d.encrypt.setRecipient(publicKey); err != nil {
+		var err error
+		if recovery {
+			err = d.encrypt.setRecoveryRecipient(publicKey)
+		} else {
+			err = d.encrypt.setRecipient(publicKey)
+		}
+		if err != nil {
 			d.showError(err)
 			return
 		}

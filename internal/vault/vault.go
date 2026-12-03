@@ -26,6 +26,8 @@ type EncryptRequest struct {
 	Mode        Mode
 	Passphrase  string
 	Recipient   string
+	Recipients  []string // Additional post-quantum recipients, such as an offline recovery key.
+	PadSize     bool
 }
 
 type DecryptRequest struct {
@@ -34,6 +36,7 @@ type DecryptRequest struct {
 	Passphrase         string
 	IdentityFile       string
 	IdentityPassphrase string
+	SignaturePublicKey string // A trusted, independently obtained ML-DSA-65 public key.
 }
 
 // Inspect identifies a supported envelope from its header without unlocking it.
@@ -97,7 +100,7 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 			return l10n.NewError("choisissez une destination en dehors des dossiers à chiffrer", "choose a destination outside the folders to encrypt")
 		}
 	}
-	recipient, err := encryptionRecipient(req)
+	recipients, err := encryptionRecipients(req)
 	if err != nil {
 		return err
 	}
@@ -115,7 +118,7 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 		return err
 	}
 	count.start(total)
-	err = writeEncryption(req, recipient, ctx, file, sources, count)
+	err = writeEncryption(req, recipients, ctx, file, sources, count)
 	if err == nil {
 		count.verify()
 		err = file.Sync()
@@ -126,7 +129,7 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 	return destination.publish(ctx)
 }
 
-func writeEncryption(req EncryptRequest, recipient age.Recipient, ctx context.Context, file io.Writer, sources []source, count *meter) error {
+func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context.Context, file io.Writer, sources []source, count *meter) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -139,12 +142,18 @@ func writeEncryption(req EncryptRequest, recipient age.Recipient, ctx context.Co
 		}
 		file = outer
 	}
-	ciphertext, err := age.Encrypt(file, recipient)
+	ciphertext, err := age.Encrypt(file, recipients...)
 	if err != nil {
 		return err
 	}
-	if err := writeTar(ctx, ciphertext, sources, count); err != nil {
+	plain := &countingWriter{writer: ciphertext}
+	if err := writeTar(ctx, plain, sources, count); err != nil {
 		return err
+	}
+	if req.PadSize {
+		if err := writePadding(ctx, plain); err != nil {
+			return err
+		}
 	}
 	if err := ciphertext.Close(); err != nil {
 		return err
@@ -168,6 +177,10 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if err != nil {
 		return err
 	}
+	signature, err := prepareSignature(req.Archive, req.SignaturePublicKey)
+	if err != nil {
+		return err
+	}
 	mode, err := inspect(bufio.NewReader(ctxReader{ctx: ctx, reader: input}))
 	if err != nil {
 		return err
@@ -185,7 +198,11 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	}
 	defer destination.finish(&err)
 	count.start(info.Size())
-	plain, outer, err := openEncryption(ctx, req, mode, count.reader(input))
+	var ciphertext io.Reader = input
+	if signature != nil {
+		ciphertext = io.TeeReader(input, signature.digest)
+	}
+	plain, outer, err := openEncryption(ctx, req, mode, count.reader(ciphertext))
 	if err != nil {
 		return err
 	}
@@ -203,6 +220,14 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if outer != nil {
 		if err := outer.Finish(); err != nil {
 			return l10n.Errorf("la couche Parano est incomplète ou altérée : %w", "the Parano layer is incomplete or damaged: %w", err)
+		}
+	}
+	if signature != nil {
+		if _, err := io.Copy(io.Discard, ciphertext); err != nil {
+			return err
+		}
+		if err := signature.finish(); err != nil {
+			return l10n.Errorf("la signature du coffre est invalide : %w", "the vault signature is invalid: %w", err)
 		}
 	}
 	return destination.publish(ctx)

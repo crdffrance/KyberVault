@@ -92,17 +92,41 @@ func passphraseIdentity(phrase string) (*age.ScryptIdentity, error) {
 	return identity, nil
 }
 
-func encryptionRecipient(req EncryptRequest) (age.Recipient, error) {
+func encryptionRecipients(req EncryptRequest) ([]age.Recipient, error) {
 	switch req.Mode {
 	case ModePassphrase:
-		return passphraseRecipient(req.Passphrase)
+		if len(req.Recipients) != 0 {
+			return nil, l10n.NewError("le mode phrase ne peut pas ajouter de clé publique", "passphrase mode cannot add a public key")
+		}
+		recipient, err := passphraseRecipient(req.Passphrase)
+		if err != nil {
+			return nil, err
+		}
+		return []age.Recipient{recipient}, nil
 	case ModeParano:
 		if req.Passphrase == "" {
 			return nil, l10n.NewError("générez la phrase du coffre Parano", "generate the Parano vault passphrase")
 		}
 		fallthrough
 	case ModeHybrid:
-		return parseRecipient(req.Recipient)
+		values := append([]string{req.Recipient}, req.Recipients...)
+		if len(values) > 8 {
+			return nil, l10n.NewError("trop de destinataires", "too many recipients")
+		}
+		recipients := make([]age.Recipient, 0, len(values))
+		seen := make(map[string]bool, len(values))
+		for _, value := range values {
+			key, err := parseRecipient(value)
+			if err != nil {
+				return nil, err
+			}
+			if seen[key.String()] {
+				return nil, l10n.NewError("clé publique ajoutée deux fois", "duplicate public key")
+			}
+			seen[key.String()] = true
+			recipients = append(recipients, key)
+		}
+		return recipients, nil
 	default:
 		return nil, l10n.NewError("mode de chiffrement inconnu", "unknown encryption mode")
 	}

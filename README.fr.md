@@ -41,11 +41,15 @@ Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les s�
 | Phrase secrète | La phrase choisie au chiffrement | `.tar.age` |
 | Parano | La clé privée hybride et la phrase générée pour ce coffre | `.tar.age.pgp` |
 
-En mode **Clé post-quantique**, sélectionnez la clé publique du destinataire. Cochez **Mode Parano** dans ce mode pour ajouter une couche protégée par une phrase indépendante. En mode **Phrase secrète**, saisissez et confirmez la phrase qui servira à ouvrir le coffre, ou laissez KyberVault en générer une.
+En mode **Clé post-quantique**, sélectionnez la clé publique du destinataire. Vous pouvez ajouter une autre clé post-quantique de secours conservée hors ligne ; chacune des deux clés privées permet d’ouvrir le coffre. Cochez **Mode Parano** pour exiger en plus sa phrase indépendante. En mode **Phrase secrète**, KyberVault propose d’abord une phrase générée de dix mots ; vous pouvez la remplacer par la vôtre et la confirmer.
+
+**Masquer la taille du coffre** ajoute un remplissage de zéros authentifié dans le flux chiffré. Les petits coffres sont arrondis par 64 Kio, les moyens par 1 Mio et les grands par 16 Mio. La taille approximative reste visible et cette option augmente l’espace utilisé.
 
 Les coffres protégés par une phrase seule n'utilisent pas le mécanisme de clé publique post-quantique. Leur résistance aux essais dépend de cette phrase ; préférez une phrase générée. Conservez la sauvegarde de clé privée et sa phrase séparément, puis testez une restauration complète avant de compter sur un coffre. Ne supprimez jamais les originaux avant d'avoir confirmé leur récupération.
 
 Le menu **Clés** permet de créer une clé post-quantique, de sauvegarder l’identité privée dans un fichier age protégé par sa propre phrase et de partager sa clé publique. Vérifiez l’empreinte de la clé publique du destinataire par un canal de confiance. Pour restaurer un coffre Parano depuis une sauvegarde de clé, conservez la phrase du coffre et celle de la sauvegarde séparément.
+
+Pour un coffre partagé, **Clés → Créer une clé de signature** crée une sauvegarde de clé ML-DSA-65 distincte et sa clé publique. **Fichier → Signer un coffre** place un fichier détaché `.sig` à côté d’un coffre existant. Transmettez les deux fichiers et communiquez la clé publique de signature par un canal fiable. Quand le `.sig` est présent, KyberVault exige cette clé publique et vérifie la signature avant de publier les fichiers restaurés. Si vous attendiez une signature mais que le `.sig` manque, arrêtez-vous : le coffre chiffré seul ne permet pas de déduire qu’il avait été signé. La signature identifie le signataire du fichier chiffré ; elle ne chiffre pas le contenu.
 
 Pour restaurer, ouvrez un coffre seul ou déposez-le dans la même fenêtre. KyberVault vérifie son en-tête, demande les secrets nécessaires et propose un nouveau dossier de destination.
 
@@ -55,6 +59,7 @@ L’interface suit la langue du système au premier lancement. Elle s’affiche 
 
 - age chiffre le TAR en flux avec ChaCha20-Poly1305 à partir d’une clé de fichier aléatoire de 128 bits. Les coffres à phrase et les sauvegardes de clé utilisent scrypt avec `logN=18`, également plafonné à 18 en lecture. [Spécification age](https://c2sp.org/age)
 - **Parano** ajoute une couche OpenPGP binaire avec une clé de session AES-256-GCM indépendante. Argon2id protège cette clé avec 64 Mio, trois passes et quatre voies. Les paquets sont SKESK v6 et SEIPD v2, avec des blocs de 64 Kio et un contenu littéral binaire. Les dix mots de la phrase sont tirés indépendamment dans la liste EFF de 7 776 mots. [OpenPGP RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html) · [Attribution de la liste de mots](NOTICE)
+- Les signatures détachées facultatives emploient l’implémentation ML-DSA-65 de Go sur le SHA-512 du coffre chiffré complet, avec le contexte applicatif `KyberVault archive SHA-512 v1`. La graine de signature privée est conservée dans une sauvegarde age distincte protégée par phrase. Le fichier `.sig` est un format KyberVault, et non une signature OpenPGP générique.
 - Pour récupérer hors de KyberVault, ouvrez un coffre `.tar.age` avec age 1.4 et extrayez le TAR. Pour un coffre Parano, ouvrez d’abord l’enveloppe avec un outil OpenPGP compatible RFC 9580, GCM et Argon2id, puis utilisez age et tar. La sauvegarde privée est une identité age standard encapsulée dans un fichier age à phrase secrète.
 
 Le modèle de menace couvre la copie et l’altération du coffre. L’appareil, la session et la vérification de la clé publique restent dans le périmètre de confiance. Les résultats sont publiés à une nouvelle destination après vérification de l’intégrité. Une interruption brutale peut laisser un dossier temporaire privé `.kybervault-*` dans le dossier de destination.

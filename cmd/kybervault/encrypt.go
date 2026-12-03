@@ -30,15 +30,20 @@ type encryptView struct {
 	removeButtons []toggler
 	sourceCount   *widget.Label
 
-	mode         vault.Mode
-	protection   *widget.Select
-	keyControls  *fyne.Container
-	parano       *widget.Check
-	paranoPhrase string
-	recipient    string
-	fingerprint  string
-	keyState     *widget.Label
-	chooseKey    *widget.Button
+	mode                vault.Mode
+	protection          *widget.Select
+	keyControls         *fyne.Container
+	parano              *widget.Check
+	paranoPhrase        string
+	recipient           string
+	fingerprint         string
+	keyState            *widget.Label
+	chooseKey           *widget.Button
+	recoveryRecipient   string
+	recoveryFingerprint string
+	recoveryState       *widget.Label
+	chooseRecovery      *widget.Button
+	padding             *widget.Check
 
 	output           *outputPicker
 	outputState      *widget.Label
@@ -69,6 +74,9 @@ func newEncryptView(d *desktop) *encryptView {
 	protectionRow := container.NewBorder(nil, nil, protectionLabel, nil, e.protection)
 	e.keyState = wrappingLabel("")
 	e.chooseKey = widget.NewButton(d.t("Choisir une clé", "Choose a key"), e.showRecipientDialog)
+	e.recoveryState = wrappingLabel("")
+	e.chooseRecovery = widget.NewButton(d.t("Ajouter une clé de secours", "Add a recovery key"), e.showRecoveryDialog)
+	e.padding = widget.NewCheck(d.t("Masquer la taille du coffre", "Hide vault size"), func(bool) { e.refresh() })
 	e.parano = widget.NewCheck(d.t("Mode Parano", "Parano mode"), func(enabled bool) {
 		if e.mode == vault.ModePassphrase || enabled == (e.mode == vault.ModeParano) {
 			return
@@ -80,14 +88,15 @@ func newEncryptView(d *desktop) *encryptView {
 		}
 	})
 	keyRow := container.NewBorder(nil, nil, nil, e.chooseKey, e.keyState)
+	recoveryRow := container.NewBorder(nil, nil, nil, e.chooseRecovery, e.recoveryState)
 	paranoRow := container.NewBorder(nil, nil, e.parano, nil, wrappingLabel(d.t("Ajoute une phrase secrète au coffre.", "Adds a passphrase to the vault.")))
-	e.keyControls = container.NewVBox(keyRow, paranoRow)
+	e.keyControls = container.NewVBox(keyRow, recoveryRow, paranoRow)
 
 	e.output = newOutputPicker(d, d.t("Nom du coffre", "Vault name"), d.t("Coffre", "Vault"), e.refresh)
 	e.outputState = pathLabel("")
 	e.changeOutput = widget.NewButton(d.t("Modifier", "Edit"), e.showDestinationDialog)
 	outputRow := container.NewBorder(nil, nil, nil, e.changeOutput, e.outputState)
-	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, widget.NewSeparator(), outputRow)))
+	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, e.padding, widget.NewSeparator(), outputRow)))
 
 	e.submit = widget.NewButton(d.t("Chiffrer", "Encrypt"), e.submitEncrypt)
 	e.submit.Importance = widget.HighImportance
@@ -201,6 +210,9 @@ func (e *encryptView) setRecipient(recipient string) error {
 	if err != nil {
 		return err
 	}
+	if recipient == e.recoveryRecipient {
+		return errors.New(e.desktop.t("La clé principale doit être différente de la clé de secours.", "The primary key must differ from the recovery key."))
+	}
 	if e.recipient != recipient {
 		e.paranoPhrase = ""
 	}
@@ -210,18 +222,54 @@ func (e *encryptView) setRecipient(recipient string) error {
 }
 
 func (e *encryptView) showRecipientDialog() {
+	e.showRecipientEditor(false)
+}
+
+func (e *encryptView) showRecoveryDialog() {
+	e.showRecipientEditor(true)
+}
+
+func (e *encryptView) setRecoveryRecipient(recipient string) error {
+	if recipient == "" {
+		e.recoveryRecipient, e.recoveryFingerprint = "", ""
+		e.paranoPhrase = ""
+		e.refresh()
+		return nil
+	}
+	recipient = strings.TrimSpace(recipient)
+	fingerprint, err := vault.RecipientFingerprint(recipient)
+	if err != nil {
+		return err
+	}
+	if recipient == e.recipient {
+		return errors.New(e.desktop.t("La clé de secours doit être différente de la clé principale.", "The recovery key must differ from the primary key."))
+	}
+	e.recoveryRecipient, e.recoveryFingerprint = recipient, fingerprint
+	e.paranoPhrase = ""
+	e.refresh()
+	return nil
+}
+
+func (e *encryptView) showRecipientEditor(recovery bool) {
 	d := e.desktop
 	if d.job != nil {
 		return
 	}
 	entry := widget.NewEntry()
 	entry.SetPlaceHolder("age1pq1…")
-	entry.SetText(e.recipient)
+	if recovery {
+		entry.SetText(e.recoveryRecipient)
+	} else {
+		entry.SetText(e.recipient)
+	}
 	fingerprint := wrappingLabel("")
 	useKey := widget.NewButton(d.t("Utiliser cette clé", "Use this key"), nil)
 	useKey.Importance = widget.HighImportance
 	update := func(value string) {
 		mark, err := vault.RecipientFingerprint(strings.TrimSpace(value))
+		if recovery && strings.TrimSpace(value) == e.recipient {
+			err = errors.New("duplicate recipient")
+		}
 		setEnabled(err == nil, useKey)
 		switch {
 		case value == "":
@@ -236,25 +284,52 @@ func (e *encryptView) showRecipientDialog() {
 	update(entry.Text)
 	importKey := widget.NewButton(d.t("Importer un fichier", "Import a file"), func() { e.pickRecipient(entry.SetText) })
 	createKey := widget.NewButton(d.t("Créer une clé", "Create a key"), nil)
+	label := d.t("Clé publique du destinataire", "Recipient’s public key")
+	if recovery {
+		label = d.t("Clé publique de secours", "Recovery public key")
+	}
+	var popup *dialog.CustomDialog
 	box := container.NewVBox(
-		field(d.t("Clé publique du destinataire", "Recipient’s public key"), entry),
+		field(label, entry),
 		fingerprint,
 		container.NewHBox(importKey, createKey),
 		container.NewHBox(useKey),
 	)
-	popup := dialog.NewCustom(d.t("Choisir une clé", "Choose a key"), d.t("Fermer", "Close"), box, d.window)
+	if recovery {
+		remove := widget.NewButton(d.t("Retirer la clé de secours", "Remove recovery key"), nil)
+		box.Add(remove)
+		remove.OnTapped = func() {
+			_ = e.setRecoveryRecipient("")
+			popup.Hide()
+		}
+	}
+	title := d.t("Choisir une clé", "Choose a key")
+	if recovery {
+		title = d.t("Clé de secours", "Recovery key")
+	}
+	popup = dialog.NewCustom(title, d.t("Fermer", "Close"), box, d.window)
 	createKey.OnTapped = func() {
 		popup.Hide()
-		d.showKeyDialog()
+		if recovery {
+			d.showRecoveryKeyDialog()
+		} else {
+			d.showKeyDialog()
+		}
 	}
 	useKey.OnTapped = func() {
-		if err := e.setRecipient(entry.Text); err != nil {
+		var err error
+		if recovery {
+			err = e.setRecoveryRecipient(entry.Text)
+		} else {
+			err = e.setRecipient(entry.Text)
+		}
+		if err != nil {
 			d.showError(err)
 			return
 		}
 		popup.Hide()
 	}
-	popup.Resize(fyne.NewSize(540, 255))
+	popup.Resize(fyne.NewSize(550, 310))
 	popup.Show()
 	d.window.Canvas().Focus(entry)
 }
@@ -333,7 +408,8 @@ func (e *encryptView) refresh() {
 	keyMode := e.mode != vault.ModePassphrase
 	setVisible(e.keyControls, keyMode)
 	setEnabled(!busy, e.protection, e.changeOutput)
-	setEnabled(!busy && keyMode, e.chooseKey, e.parano)
+	setEnabled(!busy, e.padding)
+	setEnabled(!busy && keyMode, e.chooseKey, e.chooseRecovery, e.parano)
 	setEnabled(!busy, e.removeButtons...)
 	if e.recipient == "" {
 		e.keyState.SetText(d.t("Aucune clé publique sélectionnée", "No public key selected"))
@@ -341,6 +417,13 @@ func (e *encryptView) refresh() {
 	} else {
 		e.keyState.SetText(d.t("Empreinte de la clé · ", "Key fingerprint · ") + e.fingerprint)
 		e.chooseKey.SetText(d.t("Changer la clé", "Change key"))
+	}
+	if e.recoveryRecipient == "" {
+		e.recoveryState.SetText("")
+		e.chooseRecovery.SetText(d.t("Ajouter une clé de secours", "Add a recovery key"))
+	} else {
+		e.recoveryState.SetText(d.t("Secours · ", "Recovery · ") + e.recoveryFingerprint)
+		e.chooseRecovery.SetText(d.t("Changer la clé de secours", "Change recovery key"))
 	}
 
 	suffix := ".tar.age"
@@ -382,12 +465,16 @@ func (e *encryptView) submitEncrypt() {
 		Sources:     slices.Clone(e.sources),
 		Destination: path,
 		Mode:        e.mode,
+		PadSize:     e.padding.Checked,
 	}
 	if e.mode == vault.ModePassphrase {
 		e.confirmPassphrase(req)
 		return
 	}
 	req.Recipient = e.recipient
+	if e.recoveryRecipient != "" {
+		req.Recipients = []string{e.recoveryRecipient}
+	}
 	if e.mode == vault.ModeParano {
 		e.confirmParano(req)
 		return
@@ -461,6 +548,7 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 	}
 	popup.Resize(fyne.NewSize(540, 335))
 	popup.Show()
+	generate.OnTapped()
 	d.window.Canvas().Focus(phrase)
 }
 

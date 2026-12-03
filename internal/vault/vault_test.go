@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"crypto/mldsa"
 	"errors"
 	"io/fs"
 	"os"
@@ -176,6 +177,127 @@ func TestCorruptOrTruncatedVaultNeverPublishesFiles(t *testing.T) {
 		})
 	}
 	checkContents(t, source, []byte("confidential test data"))
+}
+
+func TestRecoveryRecipientAndPadding(t *testing.T) {
+	dir := t.TempDir()
+	ctx := context.Background()
+	source := filepath.Join(dir, "small.txt")
+	putFile(t, source, []byte("a small private document"))
+	primaryBackup := filepath.Join(dir, "primary.key.age")
+	recoveryBackup := filepath.Join(dir, "recovery.key.age")
+	primary, err := GenerateIdentity(ctx, primaryBackup, "primary backup phrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovery, err := GenerateIdentity(ctx, recoveryBackup, "recovery backup phrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(dir, "padded.tar.age")
+	request := EncryptRequest{
+		Sources: []string{source}, Destination: archive, Mode: ModeHybrid,
+		Recipient: primary, Recipients: []string{recovery}, PadSize: true,
+	}
+	if err := Encrypt(ctx, request, nil); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Size() < 64<<10 {
+		t.Fatalf("padding had no observable effect: %d bytes", info.Size())
+	}
+	for _, key := range []struct{ file, phrase, name string }{
+		{primaryBackup, "primary backup phrase", "primary"},
+		{recoveryBackup, "recovery backup phrase", "recovery"},
+	} {
+		destination := filepath.Join(dir, key.name)
+		if err := Decrypt(ctx, DecryptRequest{
+			Archive: archive, Destination: destination,
+			IdentityFile: key.file, IdentityPassphrase: key.phrase,
+		}, nil); err != nil {
+			t.Fatal(err)
+		}
+		checkContents(t, filepath.Join(destination, "small.txt"), []byte("a small private document"))
+	}
+	request.Destination = filepath.Join(dir, "duplicate.tar.age")
+	request.Recipients = []string{primary}
+	if err := Encrypt(ctx, request, nil); err == nil {
+		t.Fatal("accepted the same post-quantum recipient twice")
+	}
+	checkAbsent(t, request.Destination)
+}
+
+func TestSignedVaultRequiresTrustedSigner(t *testing.T) {
+	dir := t.TempDir()
+	ctx := context.Background()
+	source := filepath.Join(dir, "document.txt")
+	putFile(t, source, []byte("signed contents"))
+	archive := filepath.Join(dir, "document.tar.age")
+	if err := Encrypt(ctx, EncryptRequest{
+		Sources: []string{source}, Destination: archive,
+		Mode: ModePassphrase, Passphrase: "vault phrase",
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	keyBackup := filepath.Join(dir, "signing.key.age")
+	public, err := GenerateSigningKey(ctx, keyBackup, "independent signing key phrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := SignArchive(ctx, archive, keyBackup, "independent signing key phrase"); err != nil {
+		t.Fatal(err)
+	}
+	valid := DecryptRequest{
+		Archive: archive, Destination: filepath.Join(dir, "valid"),
+		Passphrase: "vault phrase", SignaturePublicKey: public,
+	}
+	if err := Decrypt(ctx, valid, nil); err != nil {
+		t.Fatal(err)
+	}
+	checkContents(t, filepath.Join(valid.Destination, "document.txt"), []byte("signed contents"))
+	wrongKey, err := mldsa.GenerateKey(mldsa.MLDSA65())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, testcase := range []struct{ name, key string }{
+		{"no trusted key", ""},
+		{"wrong trusted key", signingPublic(wrongKey.PublicKey())},
+	} {
+		req := valid
+		req.Destination = filepath.Join(dir, testcase.name)
+		req.SignaturePublicKey = testcase.key
+		if err := Decrypt(ctx, req, nil); err == nil {
+			t.Fatalf("accepted %s", testcase.name)
+		}
+		checkAbsent(t, req.Destination)
+	}
+	sidecar := archive + ".sig"
+	original, err := os.ReadFile(sidecar)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tampered := bytes.Clone(original)
+	tampered[len(tampered)-20] ^= 1
+	putFile(t, sidecar, tampered)
+	bad := valid
+	bad.Destination = filepath.Join(dir, "bad signature")
+	if err := Decrypt(ctx, bad, nil); err == nil {
+		t.Fatal("accepted an altered signature")
+	}
+	checkAbsent(t, bad.Destination)
+	if err := os.Remove(archive + ".sig"); err != nil {
+		t.Fatal(err)
+	}
+	missing := valid
+	missing.Destination = filepath.Join(dir, "missing signature")
+	if err := Decrypt(ctx, missing, nil); err == nil {
+		t.Fatal("accepted a missing required signature")
+	}
+	checkAbsent(t, missing.Destination)
+	checkNoStage(t, dir)
 }
 
 const testKeyPhrase = "test only key backup phrase"
