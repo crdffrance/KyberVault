@@ -3,6 +3,7 @@ name: Signed release
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -30,8 +31,8 @@ jobs:
           TAG: ${{ github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ ! $TAG =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-            echo 'Release tags must have the form vX.Y.Z.' >&2
+          if [[ $GITHUB_REF_TYPE != tag || ! $TAG =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo 'Select a release tag in the form vX.Y.Z.' >&2
             exit 1
           fi
           git merge-base --is-ancestor HEAD origin/main
@@ -59,9 +60,54 @@ jobs:
           fi
           printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
 
+  signing-config:
+    name: Check signing configuration (${{ matrix.platform }})
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows
+            settings: AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID AZURE_SIGNING_ENDPOINT AZURE_SIGNING_ACCOUNT AZURE_SIGNING_PROFILE
+          - platform: macos
+            settings: APPLE_CERT_P12_BASE64 APPLE_CERT_PASSWORD APPLE_SIGN_IDENTITY APPLE_NOTARY_KEY_BASE64 APPLE_NOTARY_KEY_ID APPLE_NOTARY_ISSUER_ID
+    environment: release-${{ matrix.platform }}
+    steps:
+      - name: Require each signing setting
+        shell: bash
+        env:
+          REQUIRED_SETTINGS: ${{ matrix.settings }}
+          AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          AZURE_SIGNING_ENDPOINT: ${{ vars.AZURE_SIGNING_ENDPOINT }}
+          AZURE_SIGNING_ACCOUNT: ${{ vars.AZURE_SIGNING_ACCOUNT }}
+          AZURE_SIGNING_PROFILE: ${{ vars.AZURE_SIGNING_PROFILE }}
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_SIGN_IDENTITY: ${{ vars.APPLE_SIGN_IDENTITY }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          read -r -a required <<< "$REQUIRED_SETTINGS"
+          missing=()
+          for setting in "${required[@]}"; do
+            if [[ -z ${!setting} ]]; then
+              missing+=("$setting")
+            fi
+          done
+          if (( ${#missing[@]} )); then
+            printf 'Missing signing setting: %s\n' "${missing[@]}" >&2
+            exit 1
+          fi
+
   build:
     name: Build and verify native packages
-    needs: validate
+    needs: [validate, signing-config]
     uses: ./.github/workflows/ci.yml
     with:
       version: ${{ needs.validate.outputs.tag }}
@@ -221,13 +267,17 @@ jobs:
               exit 1
             fi
           else
-            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes
+            guide="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/packaging"
+            notes="[Build and verification guide]($guide/README.md) · [Guide de compilation et de vérification]($guide/README.fr.md)"
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --generate-notes --notes "$notes"
           fi
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
-          expected=$(cd dist && printf '%s\n' * | LC_ALL=C sort)
-          uploaded=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | LC_ALL=C sort)
+          release_id=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
+          expected=$(cd dist && sha256sum -- * | awk '{print $2 "\tsha256:" $1}' | LC_ALL=C sort)
+          uploaded=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --paginate \
+            --jq '.[] | [.name, (if .state == "uploaded" then .digest else .state end)] | @tsv' | LC_ALL=C sort)
           if [[ $uploaded != "$expected" ]]; then
-            echo 'The draft asset list does not match the verified build.' >&2
+            echo 'The draft asset names or SHA-256 digests do not match the verified build.' >&2
             exit 1
           fi
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
