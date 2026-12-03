@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"filippo.io/age"
@@ -115,6 +116,9 @@ func TestWorkspaceRoutesFilesAndCoffres(t *testing.T) {
 	}
 	if err := e.setRecipient(identity.Recipient().String()); err != nil {
 		t.Fatal(err)
+	}
+	if e.keyState.Truncation != fyne.TextTruncateOff || !strings.Contains(e.keyState.Text, e.fingerprint) {
+		t.Fatal("the encryption form must show the complete recipient fingerprint")
 	}
 	if e.submit.Disabled() {
 		t.Fatal("the encryption action is disabled with a valid public key")

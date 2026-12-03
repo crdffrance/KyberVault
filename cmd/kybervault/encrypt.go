@@ -67,7 +67,7 @@ func newEncryptView(d *desktop) *encryptView {
 	})
 	protectionLabel := widget.NewLabelWithStyle(d.t("Protection", "Protection"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	protectionRow := container.NewBorder(nil, nil, protectionLabel, nil, e.protection)
-	e.keyState = pathLabel("")
+	e.keyState = wrappingLabel("")
 	e.chooseKey = widget.NewButton(d.t("Choisir une clé", "Choose a key"), e.showRecipientDialog)
 	e.parano = widget.NewCheck(d.t("Mode Parano", "Parano mode"), func(enabled bool) {
 		if e.mode == vault.ModePassphrase || enabled == (e.mode == vault.ModeParano) {
@@ -339,8 +339,7 @@ func (e *encryptView) refresh() {
 		e.keyState.SetText(d.t("Aucune clé publique sélectionnée", "No public key selected"))
 		e.chooseKey.SetText(d.t("Choisir une clé", "Choose a key"))
 	} else {
-		short := strings.SplitN(e.fingerprint, " ", 3)
-		e.keyState.SetText(d.t("Clé post-quantique · ", "Post-quantum key · ") + strings.Join(short[:min(len(short), 2)], " "))
+		e.keyState.SetText(d.t("Empreinte de la clé · ", "Key fingerprint · ") + e.fingerprint)
 		e.chooseKey.SetText(d.t("Changer la clé", "Change key"))
 	}
 
