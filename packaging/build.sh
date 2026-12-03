@@ -1,9 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-tag=${1:?usage: bash packaging/build.sh vX.Y.Z}
-if [[ ! $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
-  echo 'Expected a stable version tag of the form vX.Y.Z.' >&2
+tag=${1:?usage: bash packaging/build.sh vX.Y.Z or main-<commit-sha>}
+if [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+  version=${tag#v}
+elif [[ $tag =~ ^main-[0-9a-f]{40}$ ]]; then
+  # Native package metadata requires a numeric version; the full commit remains
+  # in the filename and in the application's displayed version.
+  version=0.0.0
+else
+  echo 'Expected vX.Y.Z or main-<40 lowercase hex commit SHA>.' >&2
   exit 1
 fi
 
@@ -26,7 +32,6 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p dist
-version=${tag#v}
 linker_flags="-s -w -X main.Version=$tag"
 export CGO_ENABLED=1
 

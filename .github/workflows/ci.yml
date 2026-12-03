@@ -75,14 +75,14 @@ jobs:
       - name: Build native package
         shell: bash
         env:
-          VERSION_TAG: ${{ inputs.version || 'v0.0.0' }}
+          VERSION_TAG: ${{ inputs.version || format('main-{0}', github.sha) }}
         run: bash packaging/build.sh "$VERSION_TAG"
 
       - name: Verify the Windows executable
         if: runner.os == 'Windows'
         shell: pwsh
         env:
-          VERSION_TAG: ${{ inputs.version || 'v0.0.0' }}
+          VERSION_TAG: ${{ inputs.version || format('main-{0}', github.sha) }}
         run: |
           $file = Get-Item dist/KyberVault-*-windows-amd64.exe
           $format = (& objdump -f $file.FullName | Out-String)
@@ -104,7 +104,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         env:
-          VERSION_TAG: ${{ inputs.version || 'v0.0.0' }}
+          VERSION_TAG: ${{ inputs.version || format('main-{0}', github.sha) }}
         run: |
           tar -xzf dist/*-unsigned.tar.gz -C "$RUNNER_TEMP"
           app="$RUNNER_TEMP/KyberVault.app/Contents"
@@ -135,3 +135,101 @@ jobs:
           path: dist/*
           if-no-files-found: error
           overwrite: true
+
+  publish-main:
+    name: Attest and publish main prerelease
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: native
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
+    env:
+      TAG: main-${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: build-*
+          path: dist
+          merge-multiple: true
+      - name: Verify the asset set and calculate checksums
+        shell: bash
+        working-directory: dist
+        run: |
+          export LC_ALL=C
+          shopt -s dotglob
+          assets=(
+            "KyberVault-$TAG-linux-amd64.deb"
+            "KyberVault-$TAG-linux-amd64.tar.gz"
+            "KyberVault-$TAG-macos-amd64-unsigned.tar.gz"
+            "KyberVault-$TAG-macos-arm64-unsigned.tar.gz"
+            "KyberVault-$TAG-windows-amd64.exe"
+            LICENSE
+            NOTICE
+          )
+          expected=$(printf '%s\n' "${assets[@]}" | sort)
+          actual=$(printf '%s\n' * | sort)
+          if [[ $actual != "$expected" ]]; then
+            printf 'Unexpected prerelease assets:\n%s\n' "$actual" >&2
+            exit 1
+          fi
+          for asset in "${assets[@]}"; do
+            if [[ ! -f $asset || -L $asset ]]; then
+              printf 'Expected a regular release file: %s\n' "$asset" >&2
+              exit 1
+            fi
+          done
+          sha256sum -- "${assets[@]}" > SHA256SUMS
+      - name: Attest the tested packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+      - name: Publish an immutable prerelease for this commit
+        shell: bash
+        run: |
+          if ref_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq '.object.sha'); then
+            if [[ $ref_sha != "$GITHUB_SHA" ]]; then
+              echo 'The release tag does not point to this tested commit.' >&2
+              exit 1
+            fi
+          else
+            gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" \
+              -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+
+          if draft=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft); then
+            if [[ $draft != true && $draft != false ]]; then
+              echo 'Unexpected release state.' >&2
+              exit 1
+            fi
+          else
+            cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          Automated development build from [main at $GITHUB_SHA]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA).
+
+          These packages are **not signed with Windows or Apple developer certificates**. GitHub build provenance is attested for every asset. Verify it with gh attestation verify FILE --repo $GITHUB_REPOSITORY and compare SHA256SUMS before use. Signed, notarized stable releases use vX.Y.Z tags.
+
+          Construction automatique depuis main. Ces paquets ne sont pas signés avec des certificats Windows ou Apple. Vérifiez l'attestation de provenance et les sommes SHA-256 avant utilisation.
+          EOF
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
+              --draft --prerelease --latest=false --title "KyberVault $TAG" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+            draft=true
+          fi
+
+          if [[ $draft == true ]]; then
+            gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          release_id=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)
+          expected=$(cd dist && sha256sum -- * | awk '{print $2 "\tsha256:" $1}' | LC_ALL=C sort)
+          uploaded=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id/assets" --paginate \
+            --jq '.[] | [.name, (if .state == "uploaded" then .digest else .state end)] | @tsv' | LC_ALL=C sort)
+          if [[ $uploaded != "$expected" ]]; then
+            echo 'The prerelease asset names or SHA-256 digests do not match the tested build.' >&2
+            exit 1
+          fi
+          if [[ $draft == true ]]; then
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          fi

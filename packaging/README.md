@@ -4,7 +4,7 @@
 
 ## Build packages
 
-CI builds and tests packages for Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64. GitHub Actions test packages use version `v0.0.0`.
+CI builds and tests packages for Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64. Pull request and `main` builds use `main-<full commit SHA>` in their filenames and application version. Native package metadata uses `0.0.0` for these development builds.
 
 To build the same packages locally, install Go 1.27.4 and Fyne’s C toolchain for the target system, then run this command from the repository root. [Fyne prerequisites](https://docs.fyne.io/started/quick/)
 
@@ -15,6 +15,14 @@ bash packaging/build.sh v0.0.0
 On Windows, use the MSYS2 UCRT64 Bash shell with `mingw-w64-ucrt-x86_64-gcc` and `mingw-w64-ucrt-x86_64-binutils` installed, and make Go available on `PATH`.
 
 The `dist/` directory contains an `.exe` on Windows, an `.app` bundle in a `.tar.gz` archive on macOS, or a `.deb` and a portable `.tar.gz` archive on Linux. For a stable build, the release workflow signs the `.exe` and packages each `.app` in a signed and notarized `.dmg`.
+
+## Automatic main prereleases
+
+Every push to `main` triggers the four native CI builds. After all checks pass, the same workflow publishes a GitHub prerelease tagged `main-<full commit SHA>` with those tested packages, `SHA256SUMS`, and signed GitHub provenance attestations. It verifies the complete asset list and each uploaded SHA-256 digest before publication. Published releases are immutable in the repository settings.
+
+These development packages do **not** have Windows Authenticode or Apple Developer ID signatures. They are identified as prereleases, and macOS assets include `unsigned` in the filename. Use a protected `vX.Y.Z` tag for a signed and notarized stable release once signing credentials are configured. [Development releases](https://github.com/crdffrance/KyberVault/releases)
+
+Verify a downloaded development package with `sha256sum --check SHA256SUMS` and `gh attestation verify FILE --repo crdffrance/KyberVault --signer-workflow crdffrance/KyberVault/.github/workflows/ci.yml --source-ref refs/heads/main`.
 
 ## Publish a version
 
@@ -30,7 +38,7 @@ The **Signed release** workflow checks the signing settings before running the n
 
 ## Repository settings
 
-- Protect `main` and require the four CI checks. Enable two repository rulesets matching `v*` tags. The first restricts tag creation to release maintainers. The second blocks tag updates and deletions. Leave the bypass list empty for the second ruleset.
+- Protect `main` and require the four CI checks. Enable release immutability. Enable two repository rulesets matching `v*` tags. The first restricts tag creation to release maintainers. The second blocks tag updates and deletions. Leave the bypass list empty for the second ruleset.
 - Create the GitHub environments `release-windows`, `release-macos`, and `release`. Restrict each to `v*` tags. Pull request and test workflows use read-only tokens and do not request these environments.
 - Before creating a `vX.Y.Z` tag from `main`, verify that the vault can be restored on the target systems and run the interface checks that require a desktop. The workflow verifies tag protection and confirms that the commit is in the history of `main`, then builds and tests packages on native runners.
 
