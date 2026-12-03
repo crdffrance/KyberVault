@@ -54,6 +54,9 @@ func TestPassphraseEncryptionRequiresAnExactNonblankConfirmation(t *testing.T) {
 		t.Fatal("passphrase dialog did not contain both entries and actions")
 	}
 	phrase, confirm := entries[0], entries[1]
+	if phrase.Text == "" || confirm.Text != phrase.Text {
+		t.Fatal("passphrase mode should start with a generated matching phrase")
+	}
 	phrase.SetText("   ")
 	confirm.SetText("   ")
 	if !submit.Disabled() {

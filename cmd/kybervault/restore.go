@@ -2,6 +2,9 @@ package main
 
 import (
 	"context"
+	"errors"
+	"io"
+	"os"
 	"path/filepath"
 	"strings"
 	"unicode/utf8"
@@ -31,6 +34,12 @@ type restoreView struct {
 	keyPassphrase  *widget.Entry
 	keyPassBox     *fyne.Container
 	keyBox         *fyne.Container
+	hasSignature   bool
+	signingPublic  string
+	signingBox     *fyne.Container
+	signingLabel   *widget.Label
+	signingButton  *widget.Button
+	signingConfirm *widget.Check
 	destination    *fyne.Container
 	output         *outputPicker
 	outputSummary  *widget.Label
@@ -58,6 +67,10 @@ func newRestoreView(d *desktop) *restoreView {
 		container.NewBorder(nil, nil, nil, r.keyButton, r.keyLabel),
 		r.keyPassBox,
 	)
+	r.signingLabel = wrappingLabel(d.t("Coffre signé · choisissez la clé publique du signataire", "Signed vault · choose the signer's public key"))
+	r.signingButton = widget.NewButton(d.t("Choisir la clé du signataire", "Choose signer key"), r.chooseSigningKey)
+	r.signingConfirm = widget.NewCheck(d.t("J’ai vérifié l’empreinte du signataire par un autre canal", "I verified the signer fingerprint through another channel"), func(bool) { r.refresh() })
+	r.signingBox = container.NewVBox(r.signingLabel, r.signingButton, r.signingConfirm)
 	r.output = newOutputPicker(d, d.t("Nom du nouveau dossier", "New folder name"), r.restoreFolderName(""), r.refresh)
 	r.outputSummary = pathLabel("")
 	r.outputToggle = widget.NewButton(d.t("Modifier", "Change"), func() {
@@ -72,7 +85,7 @@ func newRestoreView(d *desktop) *restoreView {
 	r.submit.Importance = widget.HighImportance
 	r.actionHint = wrappingLabel("")
 	r.action = container.NewBorder(nil, nil, nil, r.submit, r.actionHint)
-	r.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(r.passphraseBox, r.keyBox, r.destination)))
+	r.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(r.passphraseBox, r.keyBox, r.signingBox, r.destination)))
 	r.refresh()
 	return r
 }
@@ -84,11 +97,21 @@ func (r *restoreView) useArchive(path string, mode vault.Mode) {
 		r.desktop.showError(l10n.NewError("La protection de ce coffre n’est pas reconnue.", "The vault’s protection mode is unrecognized."))
 		return
 	}
-	if path == r.archive && mode == r.mode {
+	signed, err := vault.HasSignature(path)
+	if err != nil {
+		r.desktop.showError(err)
+		return
+	}
+	if path == r.archive && mode == r.mode && signed == r.hasSignature {
 		return
 	}
 	r.clearArchive()
 	r.archive, r.mode = path, mode
+	r.hasSignature = signed
+	if !signed {
+		r.signingLabel.SetText(r.desktop.t("Aucune signature .sig trouvée. Si vous en attendiez une, ne déchiffrez pas ce coffre.",
+			"No .sig signature found. If you expected one, do not decrypt this vault."))
+	}
 	r.archiveLabel.SetText(filepath.Base(path))
 	r.output.directory = filepath.Dir(path)
 	r.output.location.SetText(r.output.directory)
@@ -98,6 +121,9 @@ func (r *restoreView) useArchive(path string, mode vault.Mode) {
 
 func (r *restoreView) clearArchive() {
 	r.archive, r.mode = "", ""
+	r.hasSignature, r.signingPublic = false, ""
+	r.signingConfirm.SetChecked(false)
+	r.signingLabel.SetText(r.desktop.t("Coffre signé · choisissez la clé publique du signataire", "Signed vault · choose the signer's public key"))
 	r.archiveLabel.SetText("")
 	r.key = ""
 	r.keyLabel.SetText(r.desktop.t("Clé privée", "Private key"))
@@ -146,6 +172,41 @@ func (r *restoreView) chooseKey() {
 	})
 }
 
+func (r *restoreView) chooseSigningKey() {
+	if r.desktop.job != nil {
+		return
+	}
+	archive := r.archive
+	r.desktop.pickFile(r.desktop.t("Choisir la clé publique du signataire", "Choose the signer's public key"), func(path string) {
+		if r.archive != archive || r.desktop.job != nil {
+			return
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			r.desktop.showError(err)
+			return
+		}
+		key, readErr := io.ReadAll(io.LimitReader(file, 8193))
+		if err := errors.Join(readErr, file.Close()); err != nil {
+			r.desktop.showError(err)
+			return
+		}
+		if len(key) > 8192 {
+			r.desktop.showError(errors.New(r.desktop.t("Clé publique trop volumineuse.", "Public key is too large.")))
+			return
+		}
+		fingerprint, err := vault.SigningPublicFingerprint(string(key))
+		if err != nil {
+			r.desktop.showError(err)
+			return
+		}
+		r.signingPublic = strings.TrimSpace(string(key))
+		r.signingConfirm.SetChecked(false)
+		r.signingLabel.SetText(r.desktop.t("Empreinte du signataire · ", "Signer fingerprint · ") + fingerprint)
+		r.refresh()
+	})
+}
+
 func (r *restoreView) updateKeyLabel() {
 	label := r.desktop.t("Clé privée", "Private key")
 	if r.key != "" {
@@ -156,7 +217,7 @@ func (r *restoreView) updateKeyLabel() {
 
 func (r *restoreView) refresh() {
 	busy := r.desktop.job != nil
-	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyButton, r.keyPassphrase, r.outputToggle)
+	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyButton, r.keyPassphrase, r.signingButton, r.signingConfirm, r.outputToggle)
 	r.output.setEnabled(!busy)
 	needsPassphrase := r.mode == vault.ModePassphrase || r.mode == vault.ModeParano
 	needsKey := r.mode == vault.ModeHybrid || r.mode == vault.ModeParano
@@ -164,6 +225,7 @@ func (r *restoreView) refresh() {
 	setVisible(r.passphraseBox, needsPassphrase)
 	setVisible(r.keyBox, needsKey)
 	setVisible(r.keyPassBox, needsKey && r.key != "")
+	setVisible(r.signingBox, r.archive != "")
 	setVisible(r.destination, r.archive != "")
 	setVisible(r.output.content, r.outputExpanded)
 	if r.outputExpanded {
@@ -185,6 +247,10 @@ func (r *restoreView) refresh() {
 		invalid = r.desktop.t("Saisissez la phrase du coffre.", "Enter the vault passphrase.")
 	case needsKey && (r.key == "" || r.keyPassphrase.Text == ""):
 		invalid = r.desktop.t("Sélectionnez la sauvegarde de clé et saisissez sa phrase.", "Select the key backup and enter its passphrase.")
+	case r.hasSignature && (r.signingPublic == "" || !r.signingConfirm.Checked):
+		invalid = r.desktop.t("Vérifiez la clé publique du signataire.", "Verify the signer's public key.")
+	case r.signingPublic != "" && !r.hasSignature:
+		invalid = r.desktop.t("La signature attendue est absente.", "The required signature is missing.")
 	case outputErr != nil:
 		invalid = r.desktop.errorText(outputErr)
 	}
@@ -202,6 +268,9 @@ func (r *restoreView) submitRestore() {
 		return
 	}
 	req := vault.DecryptRequest{Archive: r.archive, Destination: path}
+	if r.signingPublic != "" {
+		req.SignaturePublicKey = r.signingPublic
+	}
 	if r.mode == vault.ModePassphrase || r.mode == vault.ModeParano {
 		req.Passphrase = r.passphrase.Text
 	}

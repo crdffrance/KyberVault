@@ -8,6 +8,7 @@ import (
 
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 	"github.com/ProtonMail/go-crypto/openpgp/s2k"
+	openpgp "github.com/ProtonMail/go-crypto/openpgp/v2"
 )
 
 const testPhrase = "a fixture passphrase for the Parano envelope"
@@ -60,6 +61,28 @@ func TestEnvelopeRoundTrip(t *testing.T) {
 				t.Fatalf("Finish called twice: %v", err)
 			}
 		})
+	}
+}
+
+func TestEnvelopeIsReadableByOpenPGPMessageAPI(t *testing.T) {
+	want := bytes.Repeat([]byte("interoperable Parano data"), 5000)
+	ciphertext := makeEnvelope(t, want)
+	message, err := openpgp.ReadMessage(bytes.NewReader(ciphertext), nil,
+		func(_ []openpgp.Key, symmetric bool) ([]byte, error) {
+			if !symmetric {
+				return nil, errors.New("expected a symmetric-key message")
+			}
+			return []byte(testPhrase), nil
+		}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := io.ReadAll(message.UnverifiedBody)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, want) {
+		t.Fatal("an independent OpenPGP message parser returned different data")
 	}
 }
 

@@ -41,11 +41,15 @@ Drop files and folders into the window or select them with the file pickers. Kyb
 | Passphrase | The passphrase chosen during encryption | `.tar.age` |
 | Parano | The hybrid private key and the passphrase generated for this vault | `.tar.age.pgp` |
 
-In **Post-quantum key** mode, select the recipient’s public key. Enable **Parano mode** there to add a layer protected by an independent passphrase. In **Passphrase** mode, enter and confirm the phrase you will use to open the vault, or let KyberVault generate one.
+In **Post-quantum key** mode, select the recipient’s public key. You can add a distinct post-quantum recovery key kept offline; either private key can open the vault. Enable **Parano mode** to also require its independent passphrase. In **Passphrase** mode, KyberVault proposes a generated ten-word phrase first; you can replace it with your own and confirm it.
+
+**Hide vault size** adds authenticated zero padding inside the encrypted stream. Small archives are rounded to 64 KiB, medium ones to 1 MiB, and large ones to 16 MiB boundaries. The encrypted file still reveals an approximate size, and this option uses more storage.
 
 Passphrase-only vaults do not use the post-quantum public-key mechanism. Their resistance to guessing depends on the passphrase; prefer a generated phrase. Keep the private-key backup and its passphrase separately, and test a full restore before relying on a vault. Never delete the original files until you have confirmed recovery.
 
 Use the **Keys** menu to create a post-quantum key, back up the private identity in an age file protected by its own passphrase, and share the public key. Verify the recipient’s public-key fingerprint through a trusted channel. To restore a Parano vault from a private-key backup, keep its passphrase and the vault passphrase separately.
+
+For a shared vault, **Keys → Create a signing key** creates a separate ML-DSA-65 signing key backup and public key. **File → Sign a vault** writes a detached `.sig` file beside an existing vault. Send both files and give the recipient the signing public key through a trusted channel. When the `.sig` file is present, KyberVault requires that trusted public key and verifies the signature before publishing restored files. If you expected a signature and the `.sig` file is missing, stop: a sender's signature cannot be inferred from the encrypted vault alone. Signatures establish who signed the ciphertext; they do not encrypt it.
 
 To restore, open one vault or drop it into the same window. KyberVault checks its header, asks for the required secrets, and suggests a new destination folder.
 
@@ -55,6 +59,7 @@ The interface follows the system language on first launch. It uses French on a F
 
 - age streams the TAR through ChaCha20-Poly1305 using a randomly generated 128-bit file key. Passphrase vaults and key backups use scrypt with `logN=18`, which is also the maximum accepted when opening them. [age specification](https://c2sp.org/age)
 - **Parano** adds a binary OpenPGP layer with an independent AES-256-GCM session key. Argon2id protects that key with 64 MiB, three passes, and four lanes. The profile uses SKESK v6 and SEIPD v2 with 64 KiB chunks and a binary literal packet. The ten words of the generated passphrase are independently sampled from the 7,776-word EFF list. [OpenPGP RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html) · [Word-list attribution](NOTICE)
+- Optional detached signatures use Go's ML-DSA-65 implementation over SHA-512 of the complete encrypted vault, with the application context `KyberVault archive SHA-512 v1`. The private signing seed is stored in a separate passphrase-protected age backup. `.sig` is a KyberVault format, not a generic OpenPGP signature.
 - To recover an archive outside KyberVault, open a `.tar.age` vault with age 1.4 and extract the TAR. For Parano, first open the wrapper with an OpenPGP implementation that supports RFC 9580, GCM, and Argon2id, then use age and tar. A private-key backup stores a standard age identity in a passphrase-protected age file.
 
 The threat model covers copying and tampering with the vault. The device, its active session, and the verification of the public key are trusted. Results are published to a new destination after integrity checks complete. An abrupt shutdown may leave a private `.kybervault-*` temporary directory in the destination folder.
