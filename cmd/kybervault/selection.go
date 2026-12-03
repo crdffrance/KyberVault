@@ -38,6 +38,12 @@ func resolveSelection(paths []string) (incomingSelection, error) {
 		case strings.HasSuffix(base, ".age"):
 			expectsParano = false
 		default:
+			// A lone renamed archive can still be opened by its age header.
+			if len(paths) == 1 {
+				if mode, err := vault.Inspect(name); err == nil {
+					return incomingSelection{archive: name, mode: mode}, nil
+				}
+			}
 			continue
 		}
 		archiveCount++

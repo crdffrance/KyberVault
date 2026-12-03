@@ -180,9 +180,7 @@ func (d *desktop) routeSelection(paths []string) error {
 		}
 		d.restore.clearArchive()
 	}
-	d.chrome.showSelectionError(nil)
-	d.statusBox.Hide()
-	d.updateView()
+	d.selectionUpdated()
 	d.chrome.viewport.ScrollToTop()
 	return nil
 }
@@ -193,10 +191,14 @@ func (d *desktop) clearSelection() {
 	}
 	d.encrypt.clearSources()
 	d.restore.clearArchive()
+	d.selectionUpdated()
+	d.chrome.viewport.ScrollToTop()
+}
+
+func (d *desktop) selectionUpdated() {
 	d.chrome.showSelectionError(nil)
 	d.statusBox.Hide()
 	d.updateView()
-	d.chrome.viewport.ScrollToTop()
 }
 
 func (d *desktop) updateView() {

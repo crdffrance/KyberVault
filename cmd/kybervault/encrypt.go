@@ -102,7 +102,6 @@ func (e *encryptView) addSources(paths []string) error {
 	e.sources = normalized
 	e.refreshSources()
 	e.refresh()
-	e.desktop.updateView()
 	return nil
 }
 
@@ -145,11 +144,15 @@ func (e *encryptView) refreshSources() {
 			if e.desktop.job != nil {
 				return
 			}
+			if len(e.sources) == 1 {
+				e.desktop.clearSelection()
+				return
+			}
 			e.sources = slices.Delete(e.sources, index, index+1)
 			e.paranoPhrase = ""
 			e.refreshSources()
 			e.refresh()
-			e.desktop.updateView()
+			e.desktop.selectionUpdated()
 		})
 		e.removeButtons = append(e.removeButtons, remove)
 		e.list.Add(container.NewBorder(nil, nil, widget.NewIcon(icon), remove, label))
@@ -265,17 +268,26 @@ func (e *encryptView) showDestinationDialog() {
 	draft.suffix.SetText(e.output.suffix.Text)
 	popup := dialog.NewCustom("Destination du coffre", "Fermer", container.NewVBox(draft.content, container.NewHBox(confirm)), d.window)
 	confirm.OnTapped = func() {
-		e.outputCustomized = true
-		e.output.directory = draft.directory
-		e.output.location.SetText(draft.location.Text)
-		e.output.name.SetText(draft.name.Text)
-		e.refresh()
+		path, err := draft.finalPath()
+		if err != nil {
+			d.showError(err)
+			return
+		}
+		e.setOutputPath(path)
 		popup.Hide()
 	}
 	validate()
 	popup.Resize(fyne.NewSize(525, 240))
 	popup.Show()
 	d.window.Canvas().Focus(draft.name)
+}
+
+func (e *encryptView) setOutputPath(path string) {
+	e.outputCustomized = true
+	e.output.directory = filepath.Dir(path)
+	e.output.location.SetText(e.output.directory)
+	e.output.name.SetText(strings.TrimSuffix(filepath.Base(path), e.output.suffix.Text))
+	e.refresh()
 }
 
 func (e *encryptView) refresh() {

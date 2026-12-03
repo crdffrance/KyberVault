@@ -33,6 +33,7 @@ func TestResolveSelectionRecognizesArchiveModes(t *testing.T) {
 		{"ancien.AGE", vault.ModePassphrase},
 		{"coffre.TAR.AGE", vault.ModeHybrid},
 		{"renomme.age", vault.ModeHybrid},
+		{"sans-extension", vault.ModeHybrid},
 		{"double.TaR.Age.PgP", vault.ModeParano},
 	}
 	for _, tt := range cases {

@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/widget"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
 
@@ -118,9 +119,11 @@ func TestWorkspaceRoutesFilesAndCoffres(t *testing.T) {
 	if e.submit.Disabled() {
 		t.Fatal("the encryption action is disabled with a valid public key")
 	}
+	e.setOutputPath(filepath.Join(location, "Projet.tar.age"))
 	e.parano.SetChecked(true)
-	if e.mode != vault.ModeParano || e.output.suffix.Text != ".tar.age.pgp" {
-		t.Fatal("the Parano checkbox should enable the cascade and change the suffix")
+	if got, err := e.output.finalPath(); err != nil || e.mode != vault.ModeParano ||
+		got != filepath.Join(location, "Projet.tar.age.pgp") {
+		t.Fatalf("the Parano checkbox should enable the cascade and replace the suffix, got %q: %v", got, err)
 	}
 	e.parano.SetChecked(false)
 	if e.mode != vault.ModeHybrid || e.output.suffix.Text != ".tar.age" {
@@ -156,5 +159,23 @@ func TestWorkspaceRoutesFilesAndCoffres(t *testing.T) {
 	d.clearSelection()
 	if !d.chrome.intro.Visible() || d.restore.action.Visible() || d.chrome.inputError.Visible() {
 		t.Fatal("clearing the archive should restore the landing state")
+	}
+}
+
+func TestRemovingLastSourceClearsFeedback(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"))
+	file := writeSelectionFile(t, filepath.Join(t.TempDir(), "document.txt"), nil)
+	d.acceptSelection([]string{file})
+	d.statusBox.Show()
+	bad := writeSelectionFile(t, filepath.Join(t.TempDir(), "invalide.tar.age"), nil)
+	d.acceptSelection([]string{bad})
+	if !d.chrome.inputError.Visible() || len(d.encrypt.removeButtons) != 1 {
+		t.Fatal("the invalid archive should leave the selected file and display an error")
+	}
+	test.Tap(d.encrypt.removeButtons[0].(*widget.Button))
+	if !d.chrome.intro.Visible() || d.chrome.inputError.Visible() || d.statusBox.Visible() {
+		t.Fatal("the landing state should not retain feedback from the previous selection")
 	}
 }
