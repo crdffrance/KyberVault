@@ -264,10 +264,11 @@ func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, cipherte
 	if err := ctx.Err(); err != nil {
 		return nil, nil, nil, err
 	}
+	cascade := mode == ModeParano || mode == ModeUltraParano
 	var ascon *ultra.Reader
 	if mode == ModeUltraParano {
-		if req.Passphrase == "" || req.IdentityFile == "" {
-			return nil, nil, nil, l10n.NewError("le mode Ultra Parano exige la phrase du coffre et la clé privée", "Ultra Parano mode requires both the vault passphrase and the private key")
+		if req.Passphrase == "" {
+			return nil, nil, nil, l10n.NewError("le mode Ultra Parano exige la phrase du coffre", "Ultra Parano mode requires the vault passphrase")
 		}
 		var err error
 		ascon, err = ultra.NewReader(ciphertext, req.Passphrase)
@@ -279,8 +280,8 @@ func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, cipherte
 	}
 	var outer *parano.Reader
 	if mode == ModeParano {
-		if req.Passphrase == "" || req.IdentityFile == "" {
-			return nil, nil, nil, l10n.NewError("le mode Parano exige la phrase du coffre et la clé privée", "Parano mode requires both the vault passphrase and the private key")
+		if req.Passphrase == "" {
+			return nil, nil, nil, l10n.NewError("le mode Parano exige la phrase du coffre", "Parano mode requires the vault passphrase")
 		}
 		var err error
 		outer, err = parano.NewReader(ciphertext, req.Passphrase)
@@ -292,7 +293,34 @@ func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, cipherte
 	}
 	var identity age.Identity
 	var err error
-	if mode == ModeHybrid {
+	if cascade {
+		// The outer envelope does not reveal the inner age recipient profile.
+		// Choose the appropriate credential only after age has parsed that profile.
+		identity = ageIdentityFunc(func(stanzas []*age.Stanza) ([]byte, error) {
+			profile, err := ageMode(stanzas)
+			if err != nil {
+				return nil, err
+			}
+			if profile == ModePassphrase {
+				if req.IdentityFile != "" || req.IdentityPassphrase != "" {
+					return nil, l10n.NewError("ce coffre utilise une phrase seule ; retirez la clé privée sélectionnée", "this vault uses a passphrase alone; remove the selected private key")
+				}
+				unlock, err := passphraseIdentity(req.Passphrase)
+				if err != nil {
+					return nil, err
+				}
+				return unlock.Unwrap(stanzas)
+			}
+			if req.IdentityFile == "" {
+				return nil, l10n.NewError("ce coffre exige une clé privée post-quantique", "this vault requires a post-quantum private key")
+			}
+			unlock, err := loadIdentity(ctx, req.IdentityFile, req.IdentityPassphrase)
+			if err != nil {
+				return nil, err
+			}
+			return unlock.Unwrap(stanzas)
+		})
+	} else if mode == ModeHybrid {
 		identity, err = loadIdentity(ctx, req.IdentityFile, req.IdentityPassphrase)
 	} else {
 		identity, err = passphraseIdentity(req.Passphrase)
@@ -300,7 +328,10 @@ func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, cipherte
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	reader, err := age.Decrypt(ciphertext, restrictIdentity(mode, identity))
+	if !cascade {
+		identity = restrictIdentity(mode, identity)
+	}
+	reader, err := age.Decrypt(ciphertext, identity)
 	if err != nil {
 		return nil, nil, nil, l10n.Errorf("phrase ou clé incorrecte, ou coffre altéré : %w", "incorrect passphrase or key, or damaged vault: %w", err)
 	}

@@ -8,7 +8,8 @@ Chaque pull request, push sur `main` et build de release numérotée exécute la
 
 | Scénario | Contrôle automatique |
 |---|---|
-| Phrase secrète, clé post-quantique, Parano et Ultra Parano : chiffrer → inspecter → déchiffrer | `TestEndToEndArchiveMatrix` compare toute l’arborescence restaurée et les octets des fichiers. |
+| Phrase secrète ou clé post-quantique, chacune avec chiffrement standard, Parano et Ultra Parano : chiffrer → inspecter → déchiffrer | `TestEndToEndArchiveMatrix` compare toute l’arborescence restaurée et les octets des fichiers dans les six combinaisons. |
+| Parano et Ultra Parano à phrase seule avec phrase incorrecte ou clé sélectionnée par erreur | `TestPassphraseCascadesRoundTripWithoutPrivateKey` exige qu’aucune sortie ne soit publiée après ces essais, puis restaure avec la phrase seule. |
 | Dossiers mixtes, noms Unicode, fichiers et dossiers vides, binaires, droit d’exécution, arrondi de taille | La même matrice vérifie ces entrées dans chaque mode. |
 | Mauvaise phrase du coffre, mauvaise phrase de la sauvegarde de clé et mauvaise clé privée | `TestEndToEndRejectsWrongCredentials` exige une erreur et aucune sortie restaurée, puis vérifie que les bons secrets fonctionnent toujours. |
 | Chiffrement altéré au milieu ou prolongé en fin de fichier, annulation pendant la vérification, destination occupée | `TestEndToEndDecryptIsAtomic` exige une erreur, préserve la destination existante et vérifie l’absence de sortie temporaire. |

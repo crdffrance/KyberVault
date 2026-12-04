@@ -105,3 +105,18 @@ func TestChangingLanguageKeepsRecoveryRecipientAndPadding(t *testing.T) {
 		}
 	}
 }
+
+func TestChangingLanguageKeepsPassphraseCascade(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	source := writeSelectionFile(t, filepath.Join(t.TempDir(), "document.txt"), nil)
+	d.acceptSelection([]string{source})
+	d.encrypt.setProtectionMode(vault.ModePassphrase)
+	d.encrypt.ultra.SetChecked(true)
+	d.changeLanguage(english)
+	if d.encrypt.mode != vault.ModeUltraParano || !d.encrypt.passphraseOnly ||
+		d.encrypt.protection.Selected != "Passphrase" || !d.encrypt.ultra.Checked || d.encrypt.keyControls.Visible() {
+		t.Fatal("language change lost passphrase Ultra Parano selection")
+	}
+}

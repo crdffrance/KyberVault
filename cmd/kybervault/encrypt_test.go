@@ -20,9 +20,9 @@ func TestPassphraseEncryptionRequiresAnExactNonblankConfirmation(t *testing.T) {
 
 	e.setProtectionMode(vault.ModeParano)
 	e.setProtectionMode(vault.ModePassphrase)
-	if e.mode != vault.ModePassphrase || e.keyControls.Visible() || e.parano.Checked || e.ultra.Checked ||
+	if e.mode != vault.ModePassphrase || e.keyControls.Visible() || !e.modeControls.Visible() || e.parano.Checked || e.ultra.Checked ||
 		e.submit.Disabled() || e.output.suffix.Text != ".tar.age" {
-		t.Fatal("passphrase encryption should be available without any public key or Parano controls")
+		t.Fatal("passphrase encryption should remain available with cascade controls and without a public key")
 	}
 
 	e.submitEncrypt()
@@ -82,6 +82,38 @@ func TestPassphraseEncryptionRequiresAnExactNonblankConfirmation(t *testing.T) {
 	test.Tap(closeButton)
 	if phrase.Text != "" || confirm.Text != "" || d.job != nil {
 		t.Fatal("closing the passphrase dialog should clear it without starting encryption")
+	}
+}
+
+func TestPassphraseCanSelectEitherCascade(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	file := writeSelectionFile(t, filepath.Join(t.TempDir(), "document.txt"), nil)
+	d.acceptSelection([]string{file})
+	e := d.encrypt
+	e.protection.SetSelected(d.t("Phrase secrète", "Passphrase"))
+	if e.mode != vault.ModePassphrase || !e.passphraseOnly || e.parano.Disabled() || e.ultra.Disabled() {
+		t.Fatal("passphrase selection must leave both cascade options available")
+	}
+	e.parano.SetChecked(true)
+	if e.mode != vault.ModeParano || !e.passphraseOnly || !e.parano.Checked || e.keyControls.Visible() ||
+		e.output.suffix.Text != ".tar.age.pgp" || e.submit.Disabled() {
+		t.Fatal("passphrase Parano should need no public key and use the Parano suffix")
+	}
+	e.ultra.SetChecked(true)
+	if e.mode != vault.ModeUltraParano || !e.passphraseOnly || e.parano.Checked || !e.ultra.Checked ||
+		e.output.suffix.Text != ".tar.age.pgp.ascon" || e.submit.Disabled() {
+		t.Fatal("passphrase Ultra Parano should remain exclusive and need no public key")
+	}
+	e.protection.SetSelected(d.t("Clé post-quantique", "Post-quantum key"))
+	if e.mode != vault.ModeUltraParano || e.passphraseOnly || !e.submit.Disabled() {
+		t.Fatal("changing the credential type should preserve Ultra Parano and require a public key")
+	}
+	e.protection.SetSelected(d.t("Phrase secrète", "Passphrase"))
+	e.ultra.SetChecked(false)
+	if e.mode != vault.ModePassphrase || e.output.suffix.Text != ".tar.age" {
+		t.Fatal("unchecking Ultra Parano should return to ordinary passphrase encryption")
 	}
 }
 

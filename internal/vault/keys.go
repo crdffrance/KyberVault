@@ -95,7 +95,7 @@ func passphraseIdentity(phrase string) (*age.ScryptIdentity, error) {
 func encryptionRecipients(req EncryptRequest) ([]age.Recipient, error) {
 	switch req.Mode {
 	case ModePassphrase:
-		if len(req.Recipients) != 0 {
+		if req.Recipient != "" || len(req.Recipients) != 0 {
 			return nil, l10n.NewError("le mode phrase ne peut pas ajouter de clé publique", "passphrase mode cannot add a public key")
 		}
 		recipient, err := passphraseRecipient(req.Passphrase)
@@ -106,6 +106,16 @@ func encryptionRecipients(req EncryptRequest) ([]age.Recipient, error) {
 	case ModeParano, ModeUltraParano:
 		if req.Passphrase == "" {
 			return nil, l10n.NewError("générez la phrase du coffre Parano", "generate the Parano vault passphrase")
+		}
+		if req.Recipient == "" {
+			if len(req.Recipients) != 0 {
+				return nil, l10n.NewError("une clé de secours exige une clé principale", "a recovery key requires a primary key")
+			}
+			recipient, err := passphraseRecipient(req.Passphrase)
+			if err != nil {
+				return nil, err
+			}
+			return []age.Recipient{recipient}, nil
 		}
 		fallthrough
 	case ModeHybrid:

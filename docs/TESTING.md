@@ -8,7 +8,8 @@ Every pull request, push to `main`, and numbered release build runs the Go test 
 
 | Scenario | Automated check |
 |---|---|
-| Passphrase, post-quantum key, Parano, and Ultra Parano: encrypt → inspect → decrypt | `TestEndToEndArchiveMatrix` compares the complete restored tree and file bytes. |
+| Passphrase or post-quantum key, each with standard, Parano, and Ultra Parano encryption: encrypt → inspect → decrypt | `TestEndToEndArchiveMatrix` compares the complete restored tree and file bytes in all six combinations. |
+| Passphrase Parano and Ultra Parano with an incorrect phrase or an incorrectly selected key | `TestPassphraseCascadesRoundTripWithoutPrivateKey` requires failed attempts to leave no output, then restores with the phrase alone. |
 | Mixed folders, Unicode names, empty files and folders, binary files, executable permission, size padding | The same matrix tests each mode with these inputs. |
 | Wrong vault phrase, wrong private-key backup phrase, and wrong private key | `TestEndToEndRejectsWrongCredentials` requires an error and no restored output, then confirms valid credentials still work. |
 | Ciphertext changed in the middle or extended at the end, cancellation during verification, occupied destination | `TestEndToEndDecryptIsAtomic` requires an error, preserves an existing destination, and checks that no temporary output remains. |
