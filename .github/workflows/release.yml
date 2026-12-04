@@ -4,6 +4,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing protected tag to publish.
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -19,20 +24,28 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.tag.outputs.tag }}
+      commit: ${{ steps.tag.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
+          ref: ${{ inputs.tag || github.ref }}
       - id: tag
         name: Require a protected stable or alpha tag on main
         shell: bash
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.tag || github.ref_name }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ $GITHUB_REF_TYPE != tag || ! $TAG =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-alpha\.[1-9][0-9]*)?$ ]]; then
+          if [[ $GITHUB_REF_TYPE != tag && $GITHUB_EVENT_NAME != workflow_dispatch ]] ||
+             [[ ! $TAG =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-alpha\.[1-9][0-9]*)?$ ]]; then
             echo 'Select a release tag in the form vX.Y.Z or vX.Y.Z-alpha.N.' >&2
+            exit 1
+          fi
+          tag_commit=$(git rev-parse -q --verify "refs/tags/$TAG^{commit}")
+          if [[ -z $tag_commit || $(git rev-parse HEAD) != "$tag_commit" ]]; then
+            echo 'The selected tag does not match the checked-out commit.' >&2
             exit 1
           fi
           git merge-base --is-ancestor HEAD origin/main
@@ -59,13 +72,19 @@ jobs:
             exit 1
           fi
           printf 'tag=%s\n' "$TAG" >> "$GITHUB_OUTPUT"
+          printf 'commit=%s\n' "$tag_commit" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build and verify native packages
     needs: validate
+    permissions:
+      contents: write
+      attestations: write
+      id-token: write
     uses: ./.github/workflows/ci.yml
     with:
       version: ${{ needs.validate.outputs.tag }}
+      source_ref: ${{ needs.validate.outputs.commit }}
 
   publish:
     name: Attest and publish release
@@ -83,6 +102,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ needs.validate.outputs.commit }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.4'
