@@ -41,6 +41,8 @@ Windows remplace le `.exe` autonome ; macOS remplace `KyberVault.app` après con
 
 Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Un lot peut contenir des fichiers et des dossiers. Le coffre préserve l’arborescence et les dossiers vides.
 
+Pendant le chiffrement et le déchiffrement, la zone d'état affiche les données traitées, la progression, le débit et une estimation du temps restant pour la phase de données. Le contrôle final de l'intégrité est affiché séparément, car sa durée ne peut pas être déduite du nombre d'octets.
+
 | Mode | Ce qu’il faut pour ouvrir le coffre | Format |
 |---|---|---|
 | Clé post-quantique (par défaut) | La clé privée age hybride ML-KEM-768 + X25519 | `.tar.age` |

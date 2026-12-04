@@ -48,6 +48,7 @@ func TestRestoreParanoAllowsExistingCredentialCombinations(t *testing.T) {
 	r.output.directory = t.TempDir()
 	r.passphrase.SetText("phrase choisie ailleurs")
 	r.keyPassphrase.SetText(r.passphrase.Text)
+	r.unsignedConfirm.SetChecked(true)
 	if r.submit.Disabled() {
 		t.Fatal("the form rejected the existing Parano credentials before attempting decryption")
 	}

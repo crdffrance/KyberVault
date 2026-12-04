@@ -97,11 +97,13 @@ type desktop struct {
 	chrome        *workspaceChrome
 	statusBox     *fyne.Container
 	status        *widget.Label
+	metrics       *widget.Label
 	progress      *widget.ProgressBar
 	working       *widget.ProgressBarInfinite
 	cancel        *widget.Button
 	reveal        *widget.Button
 	job           *operation
+	progressRate  progressTracker
 	closeAfterJob bool
 	updating      bool
 }
@@ -146,6 +148,8 @@ func newDesktop(w fyne.Window, prefs fyne.Preferences) *desktop {
 
 func (d *desktop) buildWorkspace() {
 	d.status = wrappingLabel("")
+	d.metrics = wrappingLabel("")
+	d.metrics.Hide()
 	d.progress = widget.NewProgressBar()
 	d.working = widget.NewProgressBarInfinite()
 	d.working.Stop()
@@ -276,6 +280,8 @@ func (d *desktop) start(
 	job := &operation{cancel: cancel}
 	d.job = job
 	d.status.SetText(message)
+	d.progressRate = progressTracker{}
+	d.metrics.Hide()
 	d.statusBox.Show()
 	d.progress.Hide()
 	d.working.Show()
@@ -289,6 +295,22 @@ func (d *desktop) start(
 	d.updateView()
 
 	go func() {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		go func() {
+			for {
+				select {
+				case <-ticker.C:
+					fyne.Do(func() {
+						if d.job == job && d.progressRate.phase == "process" {
+							d.refreshMetrics(d.progressRate.lastProgress, time.Now())
+						}
+					})
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
 		var lastPhase string
 		var lastUpdate time.Time
 		err := run(ctx, func(update vault.Progress) {
@@ -309,6 +331,7 @@ func (d *desktop) start(
 			d.working.Stop()
 			d.working.Hide()
 			d.progress.Hide()
+			d.metrics.Hide()
 			d.cancel.Hide()
 
 			if d.closeAfterJob {
@@ -347,6 +370,7 @@ func (d *desktop) cancelOperation() {
 }
 
 func (d *desktop) displayProgress(update vault.Progress) {
+	d.refreshMetrics(update, time.Now())
 	switch update.Phase {
 	case "prepare":
 		d.status.SetText(d.t("Préparation…", "Preparing…"))

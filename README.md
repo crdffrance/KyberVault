@@ -41,6 +41,8 @@ Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and veri
 
 Drop files and folders into the window or select them with the file pickers. KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. A batch can contain both files and folders. The vault preserves the directory structure and empty folders.
 
+During encryption and decryption, the status area shows processed data, progress, transfer speed and an estimated time left for the data phase. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
+
 | Mode | What you need to open the vault | Format |
 |---|---|---|
 | Post-quantum key (default) | The hybrid ML-KEM-768 + X25519 age private key | `.tar.age` |
