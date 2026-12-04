@@ -67,6 +67,9 @@ func main() {
 		prefs = a.Preferences()
 	}
 	d := newDesktop(w, prefs)
+	if !*smokeTest {
+		time.AfterFunc(5*time.Second, func() { fyne.Do(func() { d.checkUpdates(false) }) })
+	}
 	w.Resize(fyne.NewSize(720, 600))
 	if flag.NArg() != 0 && !*smokeTest {
 		d.acceptSelection(flag.Args())
@@ -118,9 +121,6 @@ func newDesktop(w fyne.Window, prefs fyne.Preferences) *desktop {
 		language:    preferredLanguage(language, currentHostLanguage()),
 	}
 	d.buildWorkspace()
-	if !*smokeTest {
-		time.AfterFunc(5*time.Second, func() { fyne.Do(func() { d.checkUpdates(false) }) })
-	}
 	w.SetOnDropped(d.onDrop)
 	w.SetCloseIntercept(func() {
 		if d.job == nil {

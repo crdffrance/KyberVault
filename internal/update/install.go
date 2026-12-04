@@ -186,6 +186,11 @@ func extractPackage(archivePath, destination, root string) (string, error) {
 	}
 	defer compressed.Close()
 	reader := tar.NewReader(compressed)
+	confined, err := os.OpenRoot(destination)
+	if err != nil {
+		return "", err
+	}
+	defer confined.Close()
 	var total int64
 	entries := 0
 	for {
@@ -205,21 +210,20 @@ func extractPackage(archivePath, destination, root string) (string, error) {
 		if filepath.IsAbs(name) || name != root && !strings.HasPrefix(name, root+string(filepath.Separator)) {
 			return "", errors.New("unsafe update archive path")
 		}
-		path := filepath.Join(destination, name)
 		switch header.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(path, 0o755); err != nil {
+			if err := confined.MkdirAll(name, 0o755); err != nil {
 				return "", err
 			}
 		case tar.TypeReg, tar.TypeRegA:
-			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			if err := confined.MkdirAll(filepath.Dir(name), 0o755); err != nil {
 				return "", err
 			}
 			mode := os.FileMode(0o644)
 			if header.Mode&0o111 != 0 {
 				mode = 0o755
 			}
-			out, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+			out, err := confined.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
 			if err != nil {
 				return "", err
 			}
