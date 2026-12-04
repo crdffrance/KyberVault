@@ -37,6 +37,10 @@ Ces captures représentent l’interface actuelle de `main` avec des fichiers et
 
 ![CRDF KyberVault chiffre un fichier et un dossier avec une clé post-quantique, le mode Parano et l’arrondi de taille](docs/screenshots/encrypt-parano-fr.png)
 
+**Ultra Parano ajoute une troisième famille de chiffrement indépendante.**
+
+![CRDF KyberVault affiche l’option Ultra Parano et la destination de l’archive automatique](docs/screenshots/encrypt-ultra-fr.png)
+
 **Un fichier seul donne son nom au coffre proposé ; le mode phrase secrète ne demande pas de clé publique.**
 
 ![CRDF KyberVault affiche la protection par phrase et le nom de coffre proposé Rapport annuel.pdf.tar.age](docs/screenshots/encrypt-passphrase-fr.png)
@@ -47,9 +51,9 @@ Ces captures représentent l’interface actuelle de `main` avec des fichiers et
 
 ## Utilisation
 
-Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. CRDF KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Les fichiers, dossiers et exécutables binaires sont automatiquement réunis dans un seul coffre chiffré, qui préserve l’arborescence et les dossiers vides. Sur les systèmes Unix, les exécutables restaurés conservent le droit d’exécution du propriétaire. Les liens symboliques et fichiers spéciaux ne sont pas inclus.
+Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. CRDF KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. L’archive est automatique : fichiers, dossiers et exécutables binaires sont réunis dans un seul coffre sans case supplémentaire. Le coffre préserve l’arborescence et les dossiers vides. Sur les systèmes Unix, les exécutables restaurés conservent le droit d’exécution du propriétaire. Les liens symboliques et fichiers spéciaux ne sont pas inclus.
 
-Avec un seul élément sélectionné, le nom proposé reprend celui du fichier ou du dossier : `rapport.pdf` devient `rapport.pdf.tar.age`, ou `rapport.pdf.tar.age.pgp` en mode Parano. Pour plusieurs éléments, le nom proposé est `Archive`. La destination reste modifiable avant chiffrement. La version actuelle apparaît dans l’en-tête ; cliquez sur **À propos** pour voir la version complète et le numéro de build. La même fenêtre est accessible depuis **Aide → À propos de KyberVault** dans la barre de menus.
+Avec un seul élément sélectionné, le nom proposé reprend celui du fichier ou du dossier : `rapport.pdf` devient `rapport.pdf.tar.age`, `rapport.pdf.tar.age.pgp` en mode Parano ou `rapport.pdf.tar.age.pgp.ascon` en mode Ultra Parano. Pour plusieurs éléments, le nom proposé est `Archive`. La destination reste modifiable avant chiffrement. La version actuelle apparaît dans l’en-tête ; cliquez sur **À propos** pour voir la version complète et le numéro de build. La même fenêtre est accessible depuis **Aide → À propos de KyberVault** dans la barre de menus.
 
 Pendant le chiffrement et le déchiffrement, la zone d'état affiche les données traitées, la progression, le débit et une estimation du temps restant pour la phase de données. Le contrôle final de l'intégrité est affiché séparément, car sa durée ne peut pas être déduite du nombre d'octets.
 
@@ -58,14 +62,15 @@ Pendant le chiffrement et le déchiffrement, la zone d'état affiche les donnée
 | Clé post-quantique (par défaut) | La clé privée age hybride ML-KEM-768 + X25519 | `.tar.age` |
 | Phrase secrète | La phrase choisie au chiffrement | `.tar.age` |
 | Parano | La clé privée hybride et la phrase générée pour ce coffre | `.tar.age.pgp` |
+| Ultra Parano | La clé privée hybride et la phrase générée pour ce coffre | `.tar.age.pgp.ascon` |
 
-En mode **Clé post-quantique**, sélectionnez la clé publique du destinataire. Vous pouvez ajouter une autre clé post-quantique de secours conservée hors ligne ; chacune des deux clés privées permet d’ouvrir le coffre. Cochez **Mode Parano** pour exiger en plus sa phrase indépendante. En mode **Phrase secrète**, KyberVault propose d’abord une phrase générée de dix mots ; vous pouvez la remplacer par la vôtre et la confirmer.
+En mode **Clé post-quantique**, sélectionnez la clé publique du destinataire. Vous pouvez ajouter une autre clé post-quantique de secours conservée hors ligne ; chacune des deux clés privées permet d’ouvrir le coffre. Cochez **Mode Parano** pour deux familles de chiffrement ou **Mode Ultra Parano** pour trois ; les cases sont exclusives et ces deux modes exigent aussi une phrase générée pour le coffre. En mode **Phrase secrète**, KyberVault propose d’abord une phrase générée de dix mots ; vous pouvez la remplacer par la vôtre et la confirmer.
 
 **Arrondir la taille du coffre** ajoute un remplissage de zéros authentifié dans le flux chiffré. Les petits coffres sont arrondis par 64 Kio, les moyens par 1 Mio et les grands par 16 Mio. La taille approximative reste visible et cette option augmente l’espace utilisé.
 
 Les coffres protégés par une phrase seule n'utilisent pas le mécanisme de clé publique post-quantique. Leur résistance aux essais dépend de cette phrase ; préférez la phrase générée de dix mots. Une phrase personnelle courte ou réutilisée peut être devinée malgré scrypt. Conservez la sauvegarde de clé privée et sa phrase séparément, puis testez une restauration complète avant de compter sur un coffre. Ne supprimez jamais les originaux avant d'avoir confirmé leur récupération.
 
-Le menu **Clés** permet de créer une clé post-quantique, de sauvegarder l’identité privée dans un fichier age protégé par sa propre phrase et de partager sa clé publique. Vérifiez l’empreinte de la clé publique du destinataire par un canal de confiance. Pour restaurer un coffre Parano depuis une sauvegarde de clé, conservez la phrase du coffre et celle de la sauvegarde séparément.
+Le menu **Clés** permet de créer une clé post-quantique, de sauvegarder l’identité privée dans un fichier age protégé par sa propre phrase et de partager sa clé publique. Vérifiez l’empreinte de la clé publique du destinataire par un canal de confiance. Pour restaurer un coffre Parano ou Ultra Parano depuis une sauvegarde de clé, conservez la phrase du coffre et celle de la sauvegarde séparément.
 
 Pour un coffre partagé, **Clés → Créer une clé de signature** crée une sauvegarde de clé ML-DSA-65 distincte et sa clé publique. **Fichier → Signer un coffre** place un fichier détaché `.sig` à côté d’un coffre existant. Transmettez les deux fichiers et communiquez la clé publique de signature par un canal fiable. Quand le `.sig` est présent, KyberVault exige cette clé publique et vérifie la signature avant de publier les fichiers restaurés. L’ouverture d’un coffre non signé demande désormais de confirmer explicitement qu’aucune signature n’est attendue. Si vous attendiez une signature mais que le `.sig` manque, arrêtez-vous : le coffre chiffré seul ne permet pas de déduire qu’il avait été signé. La signature identifie le signataire du fichier chiffré ; elle ne chiffre pas le contenu.
 
@@ -77,8 +82,9 @@ L’interface suit la langue du système au premier lancement. Elle s’affiche 
 
 - age chiffre le TAR en flux avec ChaCha20-Poly1305 à partir d’une clé de fichier aléatoire de 128 bits. Les coffres à phrase et les sauvegardes de clé utilisent scrypt avec `logN=18`, également plafonné à 18 en lecture. [Spécification age](https://c2sp.org/age)
 - **Parano** ajoute une couche OpenPGP binaire avec une clé de session AES-256-GCM indépendante. Argon2id protège cette clé avec 64 Mio, trois passes et quatre voies. Les paquets sont SKESK v6 et SEIPD v2, avec des blocs de 64 Kio et un contenu littéral binaire. Les dix mots de la phrase sont tirés indépendamment dans la liste EFF de 7 776 mots. [OpenPGP RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html) · [Attribution de la liste de mots](NOTICE)
+- **Ultra Parano** ajoute autour du coffre Parano des blocs Ascon-128a v1.2 authentifiés de 64 Kio. Une dérivation Argon2id distincte utilise un nouveau sel aléatoire, 64 Mio, trois passes et quatre voies. Un bloc final authentifié détecte les troncatures et les octets ajoutés. Les trois familles sont ChaCha20-Poly1305, AES-256-GCM et Ascon-128a ; la clé hybride ML-KEM-768 + X25519 reste le mécanisme de clé post-quantique. La version Ascon-128a v1.2 de CIRCL diffère du format Ascon-AEAD128 normalisé plus tard dans NIST SP 800-232, et cette couche externe utilise une clé de 128 bits. Ajouter des couches accroît la complexité et ne remplace pas une revue cryptographique indépendante. [Paquet Ascon de CIRCL](https://pkg.go.dev/github.com/cloudflare/circl/cipher/ascon)
 - Les signatures détachées facultatives emploient l’implémentation ML-DSA-65 de Go sur le SHA-512 du coffre chiffré complet, avec le contexte applicatif `KyberVault archive SHA-512 v1`. La graine de signature privée est conservée dans une sauvegarde age distincte protégée par phrase. Le fichier `.sig` est un format KyberVault, et non une signature OpenPGP générique.
-- Pour récupérer hors de KyberVault, ouvrez un coffre `.tar.age` avec age 1.4 et extrayez le TAR. Pour un coffre Parano, ouvrez d’abord l’enveloppe avec un outil OpenPGP compatible RFC 9580, GCM et Argon2id, puis utilisez age et tar. La sauvegarde privée est une identité age standard encapsulée dans un fichier age à phrase secrète.
+- Pour récupérer hors de KyberVault, ouvrez un coffre `.tar.age` avec age 1.4 et extrayez le TAR. Pour un coffre Parano, ouvrez d’abord l’enveloppe avec un outil OpenPGP compatible RFC 9580, GCM et Argon2id, puis utilisez age et tar. Ultra Parano ajoute une enveloppe Ascon propre à KyberVault, à enlever avant la couche OpenPGP ; age ou OpenPGP seuls ne peuvent pas l’ouvrir. La sauvegarde privée est une identité age standard encapsulée dans un fichier age à phrase secrète.
 
 Le modèle de menace couvre la copie et l’altération du coffre. L’appareil, la session et la vérification de la clé publique restent dans le périmètre de confiance. Les résultats sont publiés à une nouvelle destination après vérification de l’intégrité. Une interruption brutale peut laisser un dossier temporaire privé `.kybervault-*` dans le dossier de destination.
 
@@ -91,9 +97,9 @@ go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-Le moteur et l’interface se testent séparément. Le test `docscreenshot` produit les huit captures à partir de l’interface Fyne réelle avec des données d’exemple ; la CI Linux les joint aux pull requests dans l’artefact `documentation-screenshots` pour vérification. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
+Le moteur et l’interface se testent séparément. Le test `docscreenshot` produit les dix captures à partir de l’interface Fyne réelle avec des données d’exemple ; la CI Linux les joint aux pull requests dans l’artefact `documentation-screenshots` pour vérification. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
 
-Chaque pull request et push sur `main` exécute sans cache les tests de chiffrement et déchiffrement sur Windows, macOS Intel, macOS Apple Silicon et Linux. La matrice de bout en bout couvre les trois modes avec fichiers, dossiers, fichiers vides et binaires, droits d’exécution et arrondi de taille. D’autres scénarios rejettent les mauvais secrets, les coffres altérés, l’annulation et les destinations existantes ; ils restaurent aussi un coffre Parano signé avec sa clé de secours. Linux exécute les tests avec le détecteur de concurrence, et une tâche hebdomadaire soumet les chemins d’archive et en-têtes OpenPGP au fuzzing. [Workflow CI](.github/workflows/ci.yml) · [Workflow fuzz](.github/workflows/fuzz.yml)
+Chaque pull request et push sur `main` exécute sans cache les tests de chiffrement et déchiffrement sur Windows, macOS Intel, macOS Apple Silicon et Linux. La matrice de bout en bout couvre les quatre modes avec fichiers, dossiers, fichiers vides et binaires, droits d’exécution et arrondi de taille. D’autres scénarios rejettent les mauvais secrets, les coffres altérés, l’annulation et les destinations existantes ; ils restaurent aussi un coffre Parano signé avec sa clé de secours. Linux exécute les tests avec le détecteur de concurrence, et une tâche hebdomadaire soumet les chemins d’archive et en-têtes chiffrés au fuzzing. [Workflow CI](.github/workflows/ci.yml) · [Workflow fuzz](.github/workflows/fuzz.yml)
 
 [Matrice de tests automatisés, commandes locales et contrôles de plateforme restants](docs/TESTING.fr.md)
 

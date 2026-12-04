@@ -44,9 +44,12 @@ func newWorkspaceChrome(d *desktop) *workspaceChrome {
 	icon := widget.NewIcon(theme.FolderOpenIcon())
 	title := workspaceHeading(d.t("Déposez des fichiers, dossiers ou coffres", "Drop files, folders or encrypted archives"))
 	title.Alignment = fyne.TextAlignCenter
+	archiveHint := widget.NewLabel(d.t("Un seul coffre pour tous les éléments sélectionnés.", "One vault for all selected items."))
+	archiveHint.Alignment = fyne.TextAlignCenter
 	c.intro = workspaceInset(15, 5, 6, 6, container.NewVBox(
 		container.NewCenter(container.NewGridWrap(fyne.NewSize(46, 46), icon)),
 		title,
+		archiveHint,
 	))
 	inputs := container.NewVBox(
 		c.intro,

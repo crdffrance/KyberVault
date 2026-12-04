@@ -10,14 +10,16 @@ import (
 	"filippo.io/age"
 	"github.com/crdffrance/KyberVault/internal/l10n"
 	"github.com/crdffrance/KyberVault/internal/parano"
+	"github.com/crdffrance/KyberVault/internal/ultra"
 )
 
 type Mode string
 
 const (
-	ModePassphrase Mode = "passphrase"
-	ModeHybrid     Mode = "hybrid"
-	ModeParano     Mode = "parano"
+	ModePassphrase  Mode = "passphrase"
+	ModeHybrid      Mode = "hybrid"
+	ModeParano      Mode = "parano"
+	ModeUltraParano Mode = "ultra-parano"
 )
 
 type EncryptRequest struct {
@@ -50,9 +52,15 @@ func Inspect(name string) (Mode, error) {
 }
 
 func inspect(reader *bufio.Reader) (Mode, error) {
-	prefix, err := reader.Peek(1)
+	prefix, err := reader.Peek(8)
 	if err != nil {
 		return "", l10n.NewError("le fichier est vide ou ne peut pas être lu", "the file is empty or could not be read")
+	}
+	if ultra.IsHeader(prefix) {
+		if err := ultra.ValidateHeader(reader); err != nil {
+			return "", l10n.Errorf("en-tête Ultra Parano invalide : %w", "invalid Ultra Parano header: %w", err)
+		}
+		return ModeUltraParano, nil
 	}
 	if parano.IsHeader(prefix) {
 		if err := parano.ValidateHeader(reader); err != nil {
@@ -134,13 +142,22 @@ func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context
 		return err
 	}
 	var outer io.WriteCloser
-	if req.Mode == ModeParano {
+	if req.Mode == ModeUltraParano {
 		var err error
-		outer, err = parano.NewWriter(file, req.Passphrase)
+		outer, err = ultra.NewWriter(file, req.Passphrase)
 		if err != nil {
 			return err
 		}
 		file = outer
+	}
+	var pgp io.WriteCloser
+	if req.Mode == ModeParano || req.Mode == ModeUltraParano {
+		var err error
+		pgp, err = parano.NewWriter(file, req.Passphrase)
+		if err != nil {
+			return err
+		}
+		file = pgp
 	}
 	ciphertext, err := age.Encrypt(file, recipients...)
 	if err != nil {
@@ -157,6 +174,11 @@ func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context
 	}
 	if err := ciphertext.Close(); err != nil {
 		return err
+	}
+	if pgp != nil {
+		if err := pgp.Close(); err != nil {
+			return err
+		}
 	}
 	if outer != nil {
 		return outer.Close()
@@ -202,7 +224,7 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if signature != nil {
 		ciphertext = io.TeeReader(input, signature.digest)
 	}
-	plain, outer, err := openEncryption(ctx, req, mode, count.reader(ciphertext))
+	plain, pgp, ascon, err := openEncryption(ctx, req, mode, count.reader(ciphertext))
 	if err != nil {
 		return err
 	}
@@ -217,9 +239,14 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if err := verifyArchiveEnd(plain); err != nil {
 		return l10n.Errorf("l’intégrité du coffre n’a pas pu être vérifiée : %w", "could not verify the vault’s integrity: %w", err)
 	}
-	if outer != nil {
-		if err := outer.Finish(); err != nil {
+	if pgp != nil {
+		if err := pgp.Finish(); err != nil {
 			return l10n.Errorf("la couche Parano est incomplète ou altérée : %w", "the Parano layer is incomplete or damaged: %w", err)
+		}
+	}
+	if ascon != nil {
+		if err := ascon.Finish(); err != nil {
+			return l10n.Errorf("la couche Ultra Parano est incomplète ou altérée : %w", "the Ultra Parano layer is incomplete or damaged: %w", err)
 		}
 	}
 	if signature != nil {
@@ -233,19 +260,32 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	return destination.publish(ctx)
 }
 
-func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, ciphertext io.Reader) (io.Reader, *parano.Reader, error) {
+func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, ciphertext io.Reader) (io.Reader, *parano.Reader, *ultra.Reader, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
+	}
+	var ascon *ultra.Reader
+	if mode == ModeUltraParano {
+		if req.Passphrase == "" || req.IdentityFile == "" {
+			return nil, nil, nil, l10n.NewError("le mode Ultra Parano exige la phrase du coffre et la clé privée", "Ultra Parano mode requires both the vault passphrase and the private key")
+		}
+		var err error
+		ascon, err = ultra.NewReader(ciphertext, req.Passphrase)
+		if err != nil {
+			return nil, nil, nil, l10n.Errorf("phrase Ultra Parano incorrecte ou couche externe altérée : %w", "incorrect Ultra Parano passphrase or damaged outer layer: %w", err)
+		}
+		ciphertext = ascon
+		mode = ModeParano
 	}
 	var outer *parano.Reader
 	if mode == ModeParano {
 		if req.Passphrase == "" || req.IdentityFile == "" {
-			return nil, nil, l10n.NewError("le mode Parano exige la phrase du coffre et la clé privée", "Parano mode requires both the vault passphrase and the private key")
+			return nil, nil, nil, l10n.NewError("le mode Parano exige la phrase du coffre et la clé privée", "Parano mode requires both the vault passphrase and the private key")
 		}
 		var err error
 		outer, err = parano.NewReader(ciphertext, req.Passphrase)
 		if err != nil {
-			return nil, nil, l10n.Errorf("phrase Parano incorrecte ou couche externe altérée : %w", "incorrect Parano passphrase or damaged outer layer: %w", err)
+			return nil, nil, nil, l10n.Errorf("phrase Parano incorrecte ou couche externe altérée : %w", "incorrect Parano passphrase or damaged outer layer: %w", err)
 		}
 		ciphertext = outer
 		mode = ModeHybrid
@@ -258,11 +298,11 @@ func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, cipherte
 		identity, err = passphraseIdentity(req.Passphrase)
 	}
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	reader, err := age.Decrypt(ciphertext, restrictIdentity(mode, identity))
 	if err != nil {
-		return nil, nil, l10n.Errorf("phrase ou clé incorrecte, ou coffre altéré : %w", "incorrect passphrase or key, or damaged vault: %w", err)
+		return nil, nil, nil, l10n.Errorf("phrase ou clé incorrecte, ou coffre altéré : %w", "incorrect passphrase or key, or damaged vault: %w", err)
 	}
-	return ctxReader{ctx: ctx, reader: reader}, outer, nil
+	return ctxReader{ctx: ctx, reader: reader}, outer, ascon, nil
 }

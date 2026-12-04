@@ -43,7 +43,7 @@ func TestEndToEndArchiveMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano} {
+	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano, ModeUltraParano} {
 		t.Run(string(mode), func(t *testing.T) {
 			archive := filepath.Join(root, "matrix-"+string(mode)+".vault")
 			request := EncryptRequest{
@@ -140,7 +140,7 @@ func TestEndToEndRejectsWrongCredentials(t *testing.T) {
 	if _, err := GenerateIdentity(t.Context(), otherBackup, "other independent backup phrase"); err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano} {
+	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano, ModeUltraParano} {
 		t.Run(string(mode), func(t *testing.T) {
 			archive := filepath.Join(root, string(mode)+".vault")
 			if err := Encrypt(t.Context(), EncryptRequest{
@@ -185,6 +185,40 @@ func TestEndToEndRejectsWrongCredentials(t *testing.T) {
 			checkContents(t, filepath.Join(base.Destination, "secret.bin"), []byte{0, 1, 255})
 		})
 	}
+}
+
+func TestUltraParanoRejectsTamperAtomically(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "secret.bin")
+	putFile(t, source, bytes.Repeat([]byte{0, 1, 255}, 20000))
+	backup := filepath.Join(root, "private.key.age")
+	recipient, err := GenerateIdentity(t.Context(), backup, "independent private key phrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(root, "ultra.tar.age.pgp.ascon")
+	if err := Encrypt(t.Context(), EncryptRequest{
+		Sources: []string{source}, Destination: archive, Mode: ModeUltraParano,
+		Recipient: recipient, Passphrase: "independent vault phrase",
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data[len(data)-1] ^= 1 // The final Ascon authentication tag must be checked.
+	damaged := filepath.Join(root, "damaged.tar.age.pgp.ascon")
+	putFile(t, damaged, data)
+	destination := filepath.Join(root, "restored")
+	if err := Decrypt(t.Context(), DecryptRequest{
+		Archive: damaged, Destination: destination, Passphrase: "independent vault phrase",
+		IdentityFile: backup, IdentityPassphrase: "independent private key phrase",
+	}, nil); err == nil {
+		t.Fatal("tampered Ultra Parano vault was restored")
+	}
+	checkAbsent(t, destination)
+	checkNoStage(t, root)
 }
 
 func TestEndToEndDecryptIsAtomic(t *testing.T) {

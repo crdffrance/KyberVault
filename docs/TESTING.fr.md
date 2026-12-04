@@ -2,17 +2,18 @@
 
 [English](TESTING.md) · [Français](TESTING.fr.md) · [Workflow CI](../.github/workflows/ci.yml)
 
-Chaque pull request, push sur `main` et build de release numérotée exécute la suite de tests Go sans réutiliser les résultats en cache sur Windows x64, macOS Intel, macOS Apple Silicon et Linux x64. La publication dépend de la réussite des jobs natifs. Linux exécute également la suite avec le détecteur de concurrence. Un [workflow de fuzzing hebdomadaire](../.github/workflows/fuzz.yml) exerce les chemins d’archive et les en-têtes OpenPGP.
+Chaque pull request, push sur `main` et build de release numérotée exécute la suite de tests Go sans réutiliser les résultats en cache sur Windows x64, macOS Intel, macOS Apple Silicon et Linux x64. La publication dépend de la réussite des jobs natifs. Linux exécute également la suite avec le détecteur de concurrence. Un [workflow de fuzzing hebdomadaire](../.github/workflows/fuzz.yml) exerce les chemins d’archive et les en-têtes OpenPGP et Ultra Parano.
 
 ## Matrice de chiffrement et de restauration
 
 | Scénario | Contrôle automatique |
 |---|---|
-| Phrase secrète, clé post-quantique et Parano : chiffrer → inspecter → déchiffrer | `TestEndToEndArchiveMatrix` compare toute l’arborescence restaurée et les octets des fichiers. |
+| Phrase secrète, clé post-quantique, Parano et Ultra Parano : chiffrer → inspecter → déchiffrer | `TestEndToEndArchiveMatrix` compare toute l’arborescence restaurée et les octets des fichiers. |
 | Dossiers mixtes, noms Unicode, fichiers et dossiers vides, binaires, droit d’exécution, arrondi de taille | La même matrice vérifie ces entrées dans chaque mode. |
 | Mauvaise phrase du coffre, mauvaise phrase de la sauvegarde de clé et mauvaise clé privée | `TestEndToEndRejectsWrongCredentials` exige une erreur et aucune sortie restaurée, puis vérifie que les bons secrets fonctionnent toujours. |
 | Chiffrement altéré au milieu ou prolongé en fin de fichier, annulation pendant la vérification, destination occupée | `TestEndToEndDecryptIsAtomic` exige une erreur, préserve la destination existante et vérifie l’absence de sortie temporaire. |
 | Coffre Parano signé avec une clé de secours et un arrondi de taille | `TestEndToEndSignedParanoRecovery` restaure avec la clé de secours et la clé publique du signataire de confiance. |
+| Étiquette finale Ultra Parano altérée | `TestUltraParanoRejectsTamperAtomically` impose un échec sans publier de résultat. Les tests de l’enveloppe rejettent aussi les mauvaises phrases, les blocs altérés, les troncatures et les octets ajoutés. |
 
 D’autres tests couvrent la sélection des modes dans l’interface et la reconnaissance des coffres, les échecs de signature détachée, les entrées TAR dangereuses, les étiquettes d’authentification finales altérées, les profils OpenPGP, les signatures de mise à jour et les calculs de progression. Ces régressions vérifient les cas spécifiés ; elles ne prouvent pas que toute entrée ou condition système possible est sûre.
 
@@ -31,7 +32,7 @@ Sous Linux, exécutez le détecteur de concurrence comme en CI :
 go test -mod=readonly -race -count=1 ./...
 ```
 
-Les images de documentation sont produites par un test Fyne sans écran, avec des fichiers et une clé publique d’exemple. La mention `dev` dans les captures désigne le build depuis les sources ; les paquets publiés affichent leur véritable tag. Pour régénérer les huit captures :
+Les images de documentation sont produites par un test Fyne sans écran, avec des fichiers et une clé publique d’exemple. La mention `dev` dans les captures désigne le build depuis les sources ; les paquets publiés affichent leur véritable tag. Pour régénérer les dix captures :
 
 ```sh
 KYBERVAULT_SCREENSHOT_DIR=/tmp/kybervault-screenshots go test -mod=readonly -tags docscreenshot ./cmd/kybervault -run '^TestDocumentationScreenshots$' -count=1

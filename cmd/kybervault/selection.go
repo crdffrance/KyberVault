@@ -17,7 +17,7 @@ type incomingSelection struct {
 
 func resolveSelection(paths []string) (incomingSelection, error) {
 	var archive string
-	var expectsParano bool
+	var expectedMode vault.Mode
 	archiveCount := 0
 	for _, name := range paths {
 		info, err := os.Lstat(name)
@@ -36,10 +36,12 @@ func resolveSelection(paths []string) (incomingSelection, error) {
 				"%q is a key backup. Select it in the key field when decrypting a vault",
 				filepath.Base(name),
 			)
+		case strings.HasSuffix(base, ".age.pgp.ascon"):
+			expectedMode = vault.ModeUltraParano
 		case strings.HasSuffix(base, ".age.pgp"):
-			expectsParano = true
+			expectedMode = vault.ModeParano
 		case strings.HasSuffix(base, ".age"):
-			expectsParano = false
+			expectedMode = vault.ModeHybrid
 		default:
 			// A lone renamed archive can still be opened by its age header.
 			if len(paths) == 1 {
@@ -68,7 +70,7 @@ func resolveSelection(paths []string) (incomingSelection, error) {
 	if err != nil {
 		return incomingSelection{}, l10n.Errorf("impossible d’ouvrir le coffre %q : %w", "could not open vault %q: %w", filepath.Base(archive), err)
 	}
-	if expectsParano != (mode == vault.ModeParano) {
+	if mode != expectedMode && !(expectedMode == vault.ModeHybrid && mode == vault.ModePassphrase) {
 		return incomingSelection{}, l10n.Errorf("l’extension de %q ne correspond pas à l’en-tête du coffre", "the extension of %q does not match the vault header", filepath.Base(archive))
 	}
 	return incomingSelection{archive: archive, mode: mode}, nil
