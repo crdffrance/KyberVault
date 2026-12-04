@@ -83,6 +83,6 @@ go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-The engine and interface can be tested independently. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
+The engine and interface can be tested independently. The `docscreenshot` test renders all six documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
 
 The source code is licensed under Apache-2.0. The word-list attribution is in `NOTICE`. [License](LICENSE) · [Attribution](NOTICE)

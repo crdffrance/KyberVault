@@ -83,6 +83,6 @@ go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-Le moteur et l’interface se testent séparément. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
+Le moteur et l’interface se testent séparément. Le test `docscreenshot` produit les six captures à partir de l’interface Fyne réelle avec des données d’exemple ; la CI Linux les joint aux pull requests dans l’artefact `documentation-screenshots` pour vérification. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
 
 Le code source est sous licence Apache-2.0. L’attribution de la liste de mots est dans `NOTICE`. [Licence](LICENSE) · [Attribution](NOTICE)
