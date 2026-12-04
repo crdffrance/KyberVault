@@ -21,7 +21,7 @@ These builds are **not signed with Windows or Apple developer certificates**, an
 
 ## Automatic updates
 
-CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases update to newer alpha releases or a newer stable release, and stable releases update to newer stable releases. You can also use **Updates → Check for updates**. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
+CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases update to newer alpha releases or a newer stable release, and stable releases update to newer stable releases. You can also click **Updates** in the window header or use **Updates → Check for updates** in the menu bar. On macOS, the menu bar is at the top of the screen, outside the app window. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
 
 Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and verifies its bundle signature; Linux updates a portable binary or invokes the system's `pkexec`/`dpkg` flow for a `.deb` installation. The installation location must be writable, or the system must grant the required package-manager permission. The update signature is independent of Apple Developer ID and Windows Authenticode, so operating-system trust warnings can still appear. [Updater key setup and limitations](packaging/README.md#automatic-update-signing)
 
@@ -31,7 +31,7 @@ These captures are rendered from the current `main` interface with sample files 
 
 **One workspace for files, folders, and encrypted archives.**
 
-![CRDF KyberVault welcome screen with the CRDF Labs link and file and folder selection](docs/screenshots/home-en.png)
+![CRDF KyberVault welcome screen with the version, Updates and About buttons, and file and folder selection](docs/screenshots/home-en.png)
 
 **Post-quantum encryption with the optional Parano cascade and vault-size rounding.**
 
@@ -49,7 +49,7 @@ These captures are rendered from the current `main` interface with sample files 
 
 Drop files and folders into the window or select them with the file pickers. CRDF KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. Files, folders, and binary executables are automatically combined into one encrypted archive; the vault preserves the directory structure and empty folders. On Unix systems, restored executables retain an owner-only execute permission. Symlinks and special files are not included.
 
-With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, or `report.pdf.tar.age.pgp` in Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header and in **Help → About KyberVault**.
+With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, or `report.pdf.tar.age.pgp` in Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header; click **About** there for the full version and build number. The same dialog is available from **Help → About KyberVault** in the menu bar.
 
 During encryption and decryption, the status area shows processed data, progress, transfer speed and an estimated time left for the data phase. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
 

@@ -21,7 +21,7 @@ Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et 
 
 ## Mises à jour automatiques
 
-CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente de son canal : les préversions `main` restent sur `main`, les versions alpha passent à une alpha plus récente ou à une version stable plus récente, et les versions stables restent sur les versions stables. Le menu **Mises à jour → Vérifier les mises à jour** permet aussi un contrôle manuel. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
+CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente de son canal : les préversions `main` restent sur `main`, les versions alpha passent à une alpha plus récente ou à une version stable plus récente, et les versions stables restent sur les versions stables. Cliquez sur **Mises à jour** dans l’en-tête de la fenêtre ou utilisez **Mises à jour → Vérifier les mises à jour** dans la barre de menus. Sous macOS, cette barre se trouve tout en haut de l’écran, hors de la fenêtre. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
 
 Windows remplace le `.exe` autonome ; macOS remplace `KyberVault.app` après contrôle de la signature du bundle ; Linux met à jour le binaire portable ou passe par `pkexec`/`dpkg` pour un `.deb`. Le dossier d'installation doit être modifiable, ou le système doit autoriser le gestionnaire de paquets. Cette signature de mise à jour est distincte des signatures Apple Developer ID et Windows Authenticode : des alertes du système peuvent subsister. [Configuration de la clé et limites](packaging/README.fr.md#signature-des-mises-à-jour-automatiques)
 
@@ -31,7 +31,7 @@ Ces captures représentent l’interface actuelle de `main` avec des fichiers et
 
 **Un seul espace pour les fichiers, les dossiers et les coffres.**
 
-![Accueil de CRDF KyberVault en français avec le lien CRDF Labs et la sélection de fichiers et dossiers](docs/screenshots/home-fr.png)
+![Accueil de CRDF KyberVault avec la version, les boutons Mises à jour et À propos, et la sélection de fichiers et dossiers](docs/screenshots/home-fr.png)
 
 **Chiffrement post-quantique avec la cascade Parano et l’arrondi de taille facultatifs.**
 
@@ -49,7 +49,7 @@ Ces captures représentent l’interface actuelle de `main` avec des fichiers et
 
 Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. CRDF KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Les fichiers, dossiers et exécutables binaires sont automatiquement réunis dans un seul coffre chiffré, qui préserve l’arborescence et les dossiers vides. Sur les systèmes Unix, les exécutables restaurés conservent le droit d’exécution du propriétaire. Les liens symboliques et fichiers spéciaux ne sont pas inclus.
 
-Avec un seul élément sélectionné, le nom proposé reprend celui du fichier ou du dossier : `rapport.pdf` devient `rapport.pdf.tar.age`, ou `rapport.pdf.tar.age.pgp` en mode Parano. Pour plusieurs éléments, le nom proposé est `Archive`. La destination reste modifiable avant chiffrement. La version actuelle apparaît dans l’en-tête et dans **Aide → À propos de KyberVault**.
+Avec un seul élément sélectionné, le nom proposé reprend celui du fichier ou du dossier : `rapport.pdf` devient `rapport.pdf.tar.age`, ou `rapport.pdf.tar.age.pgp` en mode Parano. Pour plusieurs éléments, le nom proposé est `Archive`. La destination reste modifiable avant chiffrement. La version actuelle apparaît dans l’en-tête ; cliquez sur **À propos** pour voir la version complète et le numéro de build. La même fenêtre est accessible depuis **Aide → À propos de KyberVault** dans la barre de menus.
 
 Pendant le chiffrement et le déchiffrement, la zone d'état affiche les données traitées, la progression, le débit et une estimation du temps restant pour la phase de données. Le contrôle final de l'intégrité est affiché séparément, car sa durée ne peut pas être déduite du nombre d'octets.
 

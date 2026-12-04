@@ -183,11 +183,13 @@ func (d *desktop) mainMenu() *fyne.MainMenu {
 	updates := fyne.NewMenu(d.t("Mises à jour", "Updates"),
 		fyne.NewMenuItem(d.t("Vérifier les mises à jour…", "Check for updates…"), func() { d.checkUpdates(true) }))
 	help := fyne.NewMenu(d.t("Aide", "Help"),
-		fyne.NewMenuItem(d.t("À propos de KyberVault…", "About KyberVault…"), func() {
-			dialog.ShowInformation(d.t("À propos de CRDF KyberVault", "About CRDF KyberVault"),
-				fmt.Sprintf("CRDF KyberVault %s\nBuild %s\nwww.crdf.fr", Version, BuildNumber), d.window)
-		}))
+		fyne.NewMenuItem(d.t("À propos de KyberVault…", "About KyberVault…"), d.showAbout))
 	return fyne.NewMainMenu(file, keys, updates, d.languageMenu(), help)
+}
+
+func (d *desktop) showAbout() {
+	dialog.ShowInformation(d.t("À propos de CRDF KyberVault", "About CRDF KyberVault"),
+		fmt.Sprintf("CRDF KyberVault %s\nBuild %s\nwww.crdf.fr", Version, BuildNumber), d.window)
 }
 
 func (d *desktop) chooseFile() {
