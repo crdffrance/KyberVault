@@ -19,27 +19,29 @@ Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et 
 
 ## Mises à jour automatiques
 
-KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente du même canal : les préversions `main` restent sur `main`, et les versions numérotées restent sur les versions numérotées. Le menu **Mises à jour → Vérifier les mises à jour** permet aussi un contrôle manuel. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
+CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente du même canal : les préversions `main` restent sur `main`, et les versions numérotées restent sur les versions numérotées. Le menu **Mises à jour → Vérifier les mises à jour** permet aussi un contrôle manuel. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
 
 Windows remplace le `.exe` autonome ; macOS remplace `KyberVault.app` après contrôle de la signature du bundle ; Linux met à jour le binaire portable ou passe par `pkexec`/`dpkg` pour un `.deb`. Le dossier d'installation doit être modifiable, ou le système doit autoriser le gestionnaire de paquets. Cette signature de mise à jour est distincte des signatures Apple Developer ID et Windows Authenticode : des alertes du système peuvent subsister. [Configuration de la clé et limites](packaging/README.fr.md#signature-des-mises-à-jour-automatiques)
 
 ## Captures d’écran
 
+Ces captures représentent l’interface actuelle avec des fichiers et une clé d’exemple.
+
 **Un seul espace pour les fichiers, les dossiers et les coffres.**
 
-![Accueil de KyberVault en français avec la sélection de fichiers et dossiers](docs/screenshots/home-fr.png)
+![Accueil de CRDF KyberVault en français avec le lien CRDF Labs et la sélection de fichiers et dossiers](docs/screenshots/home-fr.png)
 
-**Chiffrement post-quantique avec la cascade Parano facultative.**
+**Chiffrement post-quantique avec la cascade Parano et l’arrondi de taille facultatifs.**
 
-![KyberVault chiffre un fichier et un dossier avec une clé post-quantique et le mode Parano](docs/screenshots/encrypt-parano-fr.png)
+![CRDF KyberVault chiffre un fichier et un dossier avec une clé post-quantique, le mode Parano et l’arrondi de taille](docs/screenshots/encrypt-parano-fr.png)
 
-**Le déchiffrement apparaît automatiquement quand un coffre est sélectionné.**
+**Le déchiffrement apparaît automatiquement quand un coffre est sélectionné, avec le contrôle de signature.**
 
-![KyberVault affiche le formulaire de déchiffrement pour un coffre](docs/screenshots/decrypt-fr.png)
+![CRDF KyberVault affiche le formulaire de déchiffrement et la confirmation pour un coffre non signé](docs/screenshots/decrypt-fr.png)
 
 ## Utilisation
 
-Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Un lot peut contenir des fichiers et des dossiers. Le coffre préserve l’arborescence et les dossiers vides.
+Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. CRDF KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Un lot peut contenir des fichiers et des dossiers. Le coffre préserve l’arborescence et les dossiers vides.
 
 Pendant le chiffrement et le déchiffrement, la zone d'état affiche les données traitées, la progression, le débit et une estimation du temps restant pour la phase de données. Le contrôle final de l'intégrité est affiché séparément, car sa durée ne peut pas être déduite du nombre d'octets.
 
@@ -81,6 +83,6 @@ go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-Le moteur et l’interface se testent séparément. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
+Le moteur et l’interface se testent séparément. Le test `docscreenshot` produit les six captures à partir de l’interface Fyne réelle avec des données d’exemple ; la CI Linux les joint aux pull requests dans l’artefact `documentation-screenshots` pour vérification. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
 
 Le code source est sous licence Apache-2.0. L’attribution de la liste de mots est dans `NOTICE`. [Licence](LICENSE) · [Attribution](NOTICE)

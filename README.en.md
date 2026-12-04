@@ -1,3 +1,3 @@
-# KyberVault
+# CRDF KyberVault
 
 [Read the English guide](README.md) · [Lire le guide en français](README.fr.md)

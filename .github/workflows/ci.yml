@@ -74,6 +74,21 @@ jobs:
           go vet -mod=readonly -trimpath ./...
           go test -mod=readonly -trimpath ./...
 
+      - name: Render documentation screenshots
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        shell: bash
+        env:
+          KYBERVAULT_SCREENSHOT_DIR: ${{ runner.temp }}/kybervault-screenshots
+        run: go test -mod=readonly -tags docscreenshot ./cmd/kybervault -run '^TestDocumentationScreenshots$' -count=1
+
+      - name: Upload documentation screenshots
+        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: documentation-screenshots
+          path: ${{ runner.temp }}/kybervault-screenshots/*.png
+          if-no-files-found: error
+
       - name: Check for reachable Go vulnerabilities
         if: runner.os == 'Linux'
         shell: bash

@@ -19,27 +19,29 @@ These builds are **not signed with Windows or Apple developer certificates**, an
 
 ## Automatic updates
 
-KyberVault checks GitHub Releases after startup and offers a newer build from the same channel: `main` prereleases update to newer `main` prereleases, and numbered releases update to newer numbered releases. You can also use **Updates → Check for updates**. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
+CRDF KyberVault checks GitHub Releases after startup and offers a newer build from the same channel: `main` prereleases update to newer `main` prereleases, and numbered releases update to newer numbered releases. You can also use **Updates → Check for updates**. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
 
 Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and verifies its bundle signature; Linux updates a portable binary or invokes the system's `pkexec`/`dpkg` flow for a `.deb` installation. The installation location must be writable, or the system must grant the required package-manager permission. The update signature is independent of Apple Developer ID and Windows Authenticode, so operating-system trust warnings can still appear. [Updater key setup and limitations](packaging/README.md#automatic-update-signing)
 
 ## Screenshots
 
+These captures are rendered from the current interface with sample files and a sample key.
+
 **One workspace for files, folders, and encrypted archives.**
 
-![KyberVault welcome screen in English with file and folder selection](docs/screenshots/home-en.png)
+![CRDF KyberVault welcome screen with the CRDF Labs link and file and folder selection](docs/screenshots/home-en.png)
 
-**Post-quantum encryption with the optional Parano cascade.**
+**Post-quantum encryption with the optional Parano cascade and vault-size rounding.**
 
-![KyberVault encrypting a file and folder with a post-quantum key and Parano mode](docs/screenshots/encrypt-parano-en.png)
+![CRDF KyberVault encrypting a file and folder with a post-quantum key, Parano mode and vault-size rounding](docs/screenshots/encrypt-parano-en.png)
 
-**Decryption appears automatically when an encrypted archive is selected.**
+**Decryption appears automatically when an encrypted archive is selected, including its signature check.**
 
-![KyberVault showing the decryption form for an encrypted archive](docs/screenshots/decrypt-en.png)
+![CRDF KyberVault showing the decryption form and unsigned-vault confirmation for an encrypted archive](docs/screenshots/decrypt-en.png)
 
 ## Use KyberVault
 
-Drop files and folders into the window or select them with the file pickers. KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. A batch can contain both files and folders. The vault preserves the directory structure and empty folders.
+Drop files and folders into the window or select them with the file pickers. CRDF KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. A batch can contain both files and folders. The vault preserves the directory structure and empty folders.
 
 During encryption and decryption, the status area shows processed data, progress, transfer speed and an estimated time left for the data phase. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
 
@@ -81,6 +83,6 @@ go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-The engine and interface can be tested independently. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
+The engine and interface can be tested independently. The `docscreenshot` test renders all six documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
 
 The source code is licensed under Apache-2.0. The word-list attribution is in `NOTICE`. [License](LICENSE) · [Attribution](NOTICE)
