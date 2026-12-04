@@ -24,15 +24,18 @@ import (
 )
 
 const (
-	RepositoryURL = "https://github.com/crdffrance/KyberVault"
-	apiURL        = "https://api.github.com/repos/crdffrance/KyberVault/releases?per_page=30"
-	stableAPIURL  = "https://api.github.com/repos/crdffrance/KyberVault/releases/latest"
-	ManifestName  = "update-manifest.json"
-	SignatureName = "update-manifest.sig"
-	signContext   = "KyberVault update manifest v1"
-	maxManifest   = 16 << 10
-	maxSignature  = 8 << 10
-	maxPackage    = 512 << 20
+	RepositoryURL    = "https://github.com/crdffrance/KyberVault"
+	apiURL           = "https://api.github.com/repos/crdffrance/KyberVault/releases"
+	stableAPIURL     = "https://api.github.com/repos/crdffrance/KyberVault/releases/latest"
+	ManifestName     = "update-manifest.json"
+	SignatureName    = "update-manifest.sig"
+	signContext      = "KyberVault update manifest v1"
+	maxManifest      = 16 << 10
+	maxSignature     = 8 << 10
+	maxPackage       = 512 << 20
+	releasePageSize  = 10
+	releasePageCount = 3 // Inspect the same 30 most recent releases as before.
+	maxReleasePage   = 1 << 20
 )
 
 // The corresponding private seed is kept outside Git and supplied to CI as an Actions secret.
@@ -295,6 +298,32 @@ func releaseMatchesChannel(installed string, r release) bool {
 	return false
 }
 
+func listReleases(ctx context.Context, c *http.Client, endpoint string) ([]release, error) {
+	var releases []release
+	for page := 1; page <= releasePageCount; page++ {
+		address := fmt.Sprintf("%s?per_page=%d&page=%d", endpoint, releasePageSize, page)
+		data, err := get(ctx, c, address, maxReleasePage)
+		if err != nil {
+			return nil, err
+		}
+		if len(data) > maxReleasePage {
+			return nil, errors.New("release page exceeds its size limit")
+		}
+		var batch []release
+		if err := json.Unmarshal(data, &batch); err != nil {
+			return nil, err
+		}
+		if len(batch) > releasePageSize {
+			return nil, errors.New("release page contains too many entries")
+		}
+		releases = append(releases, batch...)
+		if len(batch) < releasePageSize {
+			break
+		}
+	}
+	return releases, nil
+}
+
 // Check discovers the newest cryptographically authenticated release in the installed channel.
 func Check(ctx context.Context, version string, build uint64, platform string) (*Candidate, error) {
 	installedChannel := channel(version)
@@ -306,22 +335,26 @@ func Check(ctx context.Context, version string, build uint64, platform string) (
 	if installedChannel == "stable" {
 		endpoint = stableAPIURL
 	}
-	data, err := get(ctx, c, endpoint, 128<<10)
-	if err != nil {
-		return nil, err
-	}
-	if len(data) > 128<<10 {
-		return nil, errors.New("release list exceeds its size limit")
-	}
 	var releases []release
 	if installedChannel == "stable" {
+		data, err := get(ctx, c, endpoint, maxReleasePage)
+		if err != nil {
+			return nil, err
+		}
+		if len(data) > maxReleasePage {
+			return nil, errors.New("release metadata exceeds its size limit")
+		}
 		var latest release
 		if err := json.Unmarshal(data, &latest); err != nil {
 			return nil, err
 		}
 		releases = []release{latest}
-	} else if err := json.Unmarshal(data, &releases); err != nil {
-		return nil, err
+	} else {
+		var err error
+		releases, err = listReleases(ctx, c, endpoint)
+		if err != nil {
+			return nil, err
+		}
 	}
 	var best *Candidate
 	for _, r := range releases {
