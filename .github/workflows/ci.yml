@@ -123,7 +123,7 @@ jobs:
             throw 'The Windows executable did not respond to --version'
           }
           $version = (Get-Content -Raw $versionOutput).Trim()
-          if ($app.ExitCode -ne 0 -or $version -ne "KyberVault $env:VERSION_TAG") {
+          if ($app.ExitCode -ne 0 -or $version -ne "CRDF KyberVault $env:VERSION_TAG") {
             throw 'The packaged executable did not return the expected version'
           }
 
@@ -143,7 +143,7 @@ jobs:
             *) exit 1 ;;
           esac
           test "$(lipo -archs "$binary")" = "$arch"
-          test "$("$binary" --version)" = "KyberVault $VERSION_TAG"
+          test "$("$binary" --version)" = "CRDF KyberVault $VERSION_TAG"
           codesign --verify --deep --strict --verbose=2 "$RUNNER_TEMP/KyberVault.app"
           test "$(codesign -dv "$RUNNER_TEMP/KyberVault.app" 2>&1 | sed -n 's/^Identifier=//p')" = fr.crdf.kybervault
 
@@ -261,7 +261,7 @@ jobs:
           Construction automatique depuis main. Ces paquets ne sont pas signés avec des certificats Windows ou Apple, et macOS n'est pas notarisé. La signature ad hoc du bundle macOS valide son intégrité interne, mais n'identifie aucun éditeur. Vérifiez l'attestation de provenance et les sommes SHA-256 avant utilisation. Un SBOM CycloneDX est inclus.
           EOF
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-              --draft --prerelease --latest=false --title "KyberVault $TAG" \
+              --draft --prerelease --latest=false --title "CRDF KyberVault $TAG" \
               --notes-file "$RUNNER_TEMP/release-notes.md"
             draft=true
           fi

@@ -1,6 +1,6 @@
-# Build and release guide
+# CRDF KyberVault build and release guide
 
-[Français](README.fr.md) · [Releases](https://github.com/crdffrance/KyberVault/releases)
+[CRDF Labs](https://www.crdf.fr/) · [Français](README.fr.md) · [Releases](https://github.com/crdffrance/KyberVault/releases)
 
 ## Distribution and verification
 

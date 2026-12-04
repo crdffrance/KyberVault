@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"net/url"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -107,18 +108,25 @@ func brandHeader(d *desktop) fyne.CanvasObject {
 	logo := canvas.NewImageFromResource(brandLogo)
 	logo.FillMode = canvas.ImageFillContain
 	logo.SetMinSize(fyne.NewSize(54, 54))
-	text := widget.NewRichText(
+	title := widget.NewRichText(
 		&widget.TextSegment{
-			Text: "KyberVault",
+			Text: "CRDF ",
 			Style: widget.RichTextStyle{
-				SizeName: theme.SizeNameHeadingText, TextStyle: fyne.TextStyle{Bold: true},
+				SizeName: theme.SizeNameHeadingText, TextStyle: fyne.TextStyle{Bold: true}, ColorName: theme.ColorNamePrimary,
 			},
 		},
 		&widget.TextSegment{
-			Text: d.t("Chiffrement de fichiers", "File encryption"), Style: widget.RichTextStyle{ColorName: theme.ColorNameDisabled},
+			Text: "KyberVault", Style: widget.RichTextStyle{
+				SizeName: theme.SizeNameHeadingText, TextStyle: fyne.TextStyle{Bold: true},
+			},
 		},
 	)
-	row := container.NewHBox(logo, workspaceInset(1, 0, 10, 0, text))
+	subtitle := widget.NewRichText(&widget.TextSegment{
+		Text: d.t("Chiffrement de fichiers", "File encryption"), Style: widget.RichTextStyle{ColorName: theme.ColorNameDisabled},
+	})
+	brand := container.NewVBox(title, subtitle)
+	website := widget.NewHyperlink("www.crdf.fr", &url.URL{Scheme: "https", Host: "www.crdf.fr", Path: "/"})
+	row := container.NewBorder(nil, nil, nil, website, container.NewHBox(logo, workspaceInset(1, 0, 10, 0, brand)))
 	return container.NewVBox(workspaceInset(12, 6, 24, 24, row), widget.NewSeparator())
 }
 

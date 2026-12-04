@@ -1,8 +1,8 @@
-# KyberVault
+# CRDF KyberVault
 
-[Télécharger depuis GitHub Releases](https://github.com/crdffrance/KyberVault/releases) · [English](README.md) · [État des builds](https://github.com/crdffrance/KyberVault/actions)
+[CRDF Labs](https://www.crdf.fr/) · [Télécharger depuis GitHub Releases](https://github.com/crdffrance/KyberVault/releases) · [English](README.md) · [État des builds](https://github.com/crdffrance/KyberVault/actions)
 
-KyberVault chiffre des fichiers et des dossiers localement. La première version cible Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64. Le chiffrement et le déchiffrement fonctionnent hors ligne ; la recherche de mises à jour contacte GitHub Releases.
+CRDF KyberVault chiffre des fichiers et des dossiers localement. La première version cible Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64. Le chiffrement et le déchiffrement fonctionnent hors ligne ; la recherche de mises à jour contacte GitHub Releases.
 
 ## Télécharger
 

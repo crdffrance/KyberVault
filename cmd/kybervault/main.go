@@ -36,14 +36,14 @@ func main() {
 	updateTag := flag.String("update-tag", "", "update release tag")
 	flag.Parse()
 	if *version {
-		fmt.Printf("KyberVault %s\n", Version)
+		fmt.Printf("CRDF KyberVault %s\n", Version)
 		return
 	}
 	if *applyUpdate {
 		build, _ := strconv.ParseUint(BuildNumber, 10, 64)
 		time.Sleep(2 * time.Second)
 		if err := update.Apply(*updateDir, *updateTarget, *updatePlatform, *updateTag, Version, build); err != nil {
-			fmt.Fprintln(os.Stderr, "KyberVault update failed:", err)
+			fmt.Fprintln(os.Stderr, "CRDF KyberVault update failed:", err)
 			os.Exit(1)
 		}
 		return
@@ -53,7 +53,7 @@ func main() {
 	if *smokeTest {
 		appID = "" // Skip creating the application's persistent Fyne storage.
 		deadline := time.AfterFunc(15*time.Second, func() {
-			fmt.Fprintln(os.Stderr, "KyberVault startup timed out.")
+			fmt.Fprintln(os.Stderr, "CRDF KyberVault startup timed out.")
 			os.Exit(1)
 		})
 		defer deadline.Stop()
@@ -61,7 +61,7 @@ func main() {
 	a := app.NewWithID(appID)
 	a.Settings().SetTheme(vaultTheme{Theme: theme.DefaultTheme()})
 	a.SetIcon(brandLogo)
-	w := a.NewWindow("KyberVault")
+	w := a.NewWindow("CRDF KyberVault")
 	var prefs fyne.Preferences
 	if !*smokeTest {
 		prefs = a.Preferences()
@@ -83,7 +83,7 @@ func main() {
 	}
 	w.ShowAndRun()
 	if *smokeTest && !started {
-		fmt.Fprintln(os.Stderr, "KyberVault did not start.")
+		fmt.Fprintln(os.Stderr, "CRDF KyberVault did not start.")
 		os.Exit(1)
 	}
 }

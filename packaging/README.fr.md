@@ -1,6 +1,6 @@
-# Guide de compilation et de publication
+# Guide de compilation et de publication de CRDF KyberVault
 
-[English](README.md) · [Releases](https://github.com/crdffrance/KyberVault/releases)
+[CRDF Labs](https://www.crdf.fr/) · [English](README.md) · [Releases](https://github.com/crdffrance/KyberVault/releases)
 
 ## Distribution et vérification
 

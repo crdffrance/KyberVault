@@ -145,14 +145,14 @@ jobs:
             fi
           else
             cat > "$RUNNER_TEMP/release-notes.md" <<EOF
-          KyberVault $TAG for Windows, macOS and Linux. [English guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/packaging/README.md) · [Guide français]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/packaging/README.fr.md)
+          CRDF KyberVault $TAG for Windows, macOS and Linux. [English guide]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/packaging/README.md) · [Guide français]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/packaging/README.fr.md)
 
           **Windows and macOS binaries are not signed with trusted developer certificates; macOS is not notarized.** The macOS application has a valid ad-hoc bundle signature, which does not establish a developer identity or satisfy Gatekeeper. Check SHA256SUMS and verify GitHub provenance with \`gh attestation verify FILE --repo $GITHUB_REPOSITORY\` before use.
 
           **Les exécutables Windows et macOS ne portent pas de signature d'éditeur reconnue ; macOS n'est pas notarisé.** La signature ad hoc du bundle macOS valide son intégrité interne, mais n'identifie aucun éditeur et ne satisfait pas Gatekeeper. Vérifiez SHA256SUMS et l'attestation de provenance GitHub avant utilisation.
           EOF
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
-              --draft --title "KyberVault $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+              --draft --title "CRDF KyberVault $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
           gh release upload "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           release_id=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json databaseId --jq .databaseId)

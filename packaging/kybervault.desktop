@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=KyberVault
+Name=CRDF KyberVault
 Comment=Encrypt files and folders offline
 Comment[fr]=Chiffrer des fichiers et des dossiers hors ligne
 Exec=kybervault

@@ -63,8 +63,8 @@ func (d *desktop) checkUpdates(manual bool) {
 				return
 			}
 			prompt := dialog.NewConfirm(d.t("Mise à jour disponible", "Update available"),
-				d.t("La version "+candidate.Manifest.Tag+" est disponible. KyberVault vérifiera sa signature et son empreinte avant installation, puis redémarrera. Installer maintenant ?",
-					"Version "+candidate.Manifest.Tag+" is available. KyberVault will verify its signature and checksum before installation, then restart. Install now?"),
+				d.t("La version "+candidate.Manifest.Tag+" est disponible. CRDF KyberVault vérifiera sa signature et son empreinte avant installation, puis redémarrera. Installer maintenant ?",
+					"Version "+candidate.Manifest.Tag+" is available. CRDF KyberVault will verify its signature and checksum before installation, then restart. Install now?"),
 				func(accepted bool) {
 					if accepted {
 						d.installUpdate(candidate, executable)
