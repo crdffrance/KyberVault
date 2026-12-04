@@ -6,20 +6,20 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-Open [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) and choose a package under **Assets**. Each successful push to `main` publishes a prerelease there, with the tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations. Protected `vX.Y.Z` tags publish versioned releases with the same verification files. The packages are available directly from Releases; an Actions artifact download is not required.
+The first numbered alpha is [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1). It is intended for testing: keep the original files and verify that you can restore a sample vault. Choose a package under **Assets** in [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Each successful push to `main` also publishes a development prerelease. Every release includes tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
 
-| System | Release asset |
+| System | `v0.1.1-alpha.1` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-main-<commit SHA>-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-main-<commit SHA>-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-main-<commit SHA>-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-main-<commit SHA>-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-alpha.1-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.1-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.1-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.1-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
 ## Automatic updates
 
-CRDF KyberVault checks GitHub Releases after startup and offers a newer build from the same channel: `main` prereleases update to newer `main` prereleases, and numbered releases update to newer numbered releases. You can also use **Updates → Check for updates**. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
+CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases update to newer alpha releases or a newer stable release, and stable releases update to newer stable releases. You can also use **Updates → Check for updates**. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
 
 Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and verifies its bundle signature; Linux updates a portable binary or invokes the system's `pkexec`/`dpkg` flow for a `.deb` installation. The installation location must be writable, or the system must grant the required package-manager permission. The update signature is independent of Apple Developer ID and Windows Authenticode, so operating-system trust warnings can still appear. [Updater key setup and limitations](packaging/README.md#automatic-update-signing)
 

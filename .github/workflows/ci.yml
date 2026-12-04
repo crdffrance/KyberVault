@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: Stable version tag used to label packages.
+        description: Version tag used to label packages.
         required: true
         type: string
 
@@ -165,7 +165,15 @@ jobs:
       - name: Smoke-test Linux Debian and portable packages
         if: runner.os == 'Linux'
         shell: bash
+        env:
+          VERSION_TAG: ${{ inputs.version || format('main-{0}', github.sha) }}
         run: |
+          if [[ $VERSION_TAG == v*-alpha.* ]]; then
+            package_version=$(dpkg-deb -f dist/*.deb Version)
+            stable_version=${VERSION_TAG#v}
+            stable_version=${stable_version%-alpha.*}
+            dpkg --compare-versions "$package_version" lt "$stable_version"
+          fi
           dpkg-deb -x dist/*.deb "$RUNNER_TEMP/deb-smoke"
           mkdir -p "$RUNNER_TEMP/tar-smoke"
           tar -xzf dist/*.tar.gz -C "$RUNNER_TEMP/tar-smoke" --strip-components=1
@@ -179,6 +187,17 @@ jobs:
           path: dist/*
           if-no-files-found: error
           overwrite: true
+
+      - name: Preflight native alpha packaging
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          bash packaging/build.sh v0.1.1-alpha.1
+          if [[ $RUNNER_OS == Linux ]]; then
+            package_version=$(dpkg-deb -f dist/KyberVault-v0.1.1-alpha.1-linux-amd64.deb Version)
+            test "$package_version" = 0.1.1~alpha1
+            dpkg --compare-versions "$package_version" lt 0.1.1
+          fi
 
   publish-main:
     name: Attest and publish main prerelease

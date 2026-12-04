@@ -77,6 +77,48 @@ func TestNoRollbackOrChannelSwitch(t *testing.T) {
 	if newer("v1.2.3", 1, testManifest("v1.2.2", 100)) || !newer("v1.2.3", 1, testManifest("v1.3.0", 2)) {
 		t.Fatal("stable semantic version ordering failed")
 	}
+	alpha := "v0.1.1-alpha.1"
+	if channel(alpha) != "alpha" || testManifest(alpha, 1).Validate() != nil {
+		t.Fatal("valid alpha release was rejected")
+	}
+	for _, invalid := range []string{"v0.1.1-alpha.0", "v0.1.1-alpha.01", "v0.1.1-beta.1", "v0.1.1-alpha.1-extra", "v0.1.1-alpha.9999999999999999999999999"} {
+		if testManifest(invalid, 1).Validate() == nil {
+			t.Fatalf("invalid alpha tag %q was accepted", invalid)
+		}
+	}
+	if !newer(alpha, 1, testManifest("v0.1.1-alpha.2", 2)) ||
+		!newer(alpha, 1, testManifest("v0.1.1", 3)) ||
+		!newer(alpha, 1, testManifest("v0.1.2-alpha.1", 4)) ||
+		!laterRelease("v0.1.2-alpha.1", "v0.1.1") {
+		t.Fatal("alpha update ordering failed")
+	}
+	if newer(alpha, 1, testManifest("v0.1.1-alpha.1", 2)) ||
+		newer(alpha, 1, testManifest("v0.1.0", 3)) ||
+		newer("v0.1.1", 1, testManifest("v0.1.2-alpha.1", 2)) {
+		t.Fatal("alpha rollback or stable-to-alpha update accepted")
+	}
+}
+
+func TestReleaseChannelFlags(t *testing.T) {
+	for _, tt := range []struct {
+		installed string
+		release   release
+		want      bool
+	}{
+		{"alpha", release{Tag: "v0.1.1-alpha.2", Prerelease: true}, true},
+		{"alpha", release{Tag: "v0.1.1", Prerelease: false}, true},
+		{"alpha", release{Tag: "v0.1.1", Prerelease: true}, false},
+		{"alpha", release{Tag: "main-" + strings.Repeat("a", 40), Prerelease: true}, false},
+		{"stable", release{Tag: "v0.1.2-alpha.1", Prerelease: true}, false},
+		{"stable", release{Tag: "v0.1.2", Prerelease: false}, true},
+		{"main", release{Tag: "v0.1.1-alpha.1", Prerelease: true}, false},
+		{"main", release{Tag: "main-" + strings.Repeat("a", 40), Prerelease: true}, true},
+		{"alpha", release{Tag: "v0.1.1-alpha.2", Prerelease: true, Draft: true}, false},
+	} {
+		if got := releaseMatchesChannel(tt.installed, tt.release); got != tt.want {
+			t.Errorf("releaseMatchesChannel(%q, %+v) = %t, want %t", tt.installed, tt.release, got, tt.want)
+		}
+	}
 }
 
 func TestVerifyFilesRejectsChangedPackage(t *testing.T) {

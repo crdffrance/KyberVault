@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-tag=${1:?usage: bash packaging/build.sh vX.Y.Z or main-<commit-sha>}
+tag=${1:?usage: bash packaging/build.sh vX.Y.Z, vX.Y.Z-alpha.N or main-<commit-sha>}
 if [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   version=${tag#v}
+  debian_version=$version
+elif [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)$ ]]; then
+  version=${tag#v}
+  version=${version%-alpha.*}
+  debian_version="$version~alpha${tag##*.}"
 elif [[ $tag =~ ^main-[0-9a-f]{40}$ ]]; then
   # Native package metadata requires a numeric version; the full commit remains
   # in the filename and in the application's displayed version.
   version=0.0.0
+  debian_version=$version
 else
-  echo 'Expected vX.Y.Z or main-<40 lowercase hex commit SHA>.' >&2
+  echo 'Expected vX.Y.Z, vX.Y.Z-alpha.N or main-<40 lowercase hex commit SHA>.' >&2
   exit 1
 fi
 
@@ -78,7 +84,7 @@ case "$target_os/$target_arch" in
     install -D -m 0644 cmd/kybervault/assets/logo.png "$package/usr/share/icons/hicolor/512x512/apps/kybervault.png"
     install -D -m 0644 LICENSE "$package/usr/share/doc/kybervault/copyright"
     install -m 0644 NOTICE "$package/usr/share/doc/kybervault/NOTICE"
-    sed "s/@VERSION@/$version/g" packaging/debian.control > "$package/DEBIAN/control"
+    sed "s/@VERSION@/$debian_version/g" packaging/debian.control > "$package/DEBIAN/control"
     dpkg-deb --root-owner-group --build "$package" "dist/$standalone.deb"
     install -m 0755 "$package/usr/bin/kybervault" "$scratch/$standalone/kybervault"
     install -m 0644 LICENSE NOTICE "$scratch/$standalone/"
