@@ -53,6 +53,6 @@ Install Go 1.27.4 and the [Fyne platform prerequisites](https://docs.fyne.io/sta
 bash packaging/build.sh v0.1.1-alpha.1
 ```
 
-The output is in `dist/`. The macOS script signs the completed `.app` ad hoc and runs `codesign --verify --deep --strict`; it does not submit anything to Apple. The CI checks the package on every pull request. The dependency review check blocks PRs that introduce known vulnerabilities of moderate severity or higher, and the Linux job runs `govulncheck` and the race detector. A weekly workflow fuzzes archive paths and OpenPGP headers.
+The output is in `dist/`. The macOS script signs the completed `.app` ad hoc and runs `codesign --verify --deep --strict`; it does not submit anything to Apple. The CI checks the package and runs uncached encryption/decryption round trips on every pull request and `main` push. The dependency review check blocks PRs that introduce known vulnerabilities of moderate severity or higher, and the Linux job runs `govulncheck` and the race detector. A weekly workflow fuzzes archive paths and OpenPGP headers. [Automated testing guide](../docs/TESTING.md)
 
 Before relying on a vault, back up the private key and its passphrase separately and test a full restore. Keep the original files until recovery is confirmed.

@@ -8,6 +8,8 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 The first numbered alpha is [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1). It is intended for testing: keep the original files and verify that you can restore a sample vault. Choose a package under **Assets** in [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Each successful push to `main` also publishes a development prerelease. Every release includes tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
 
+The numbered alpha predates the latest naming, archive-permission, and automated-test improvements. For the features documented below, choose a newer `main-<commit SHA>` development prerelease from Releases.
+
 | System | `v0.1.1-alpha.1` asset |
 |---|---|
 | Windows 11 x64 | `KyberVault-v0.1.1-alpha.1-windows-amd64.exe` |
@@ -25,7 +27,7 @@ Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and veri
 
 ## Screenshots
 
-These captures are rendered from the current interface with sample files and a sample key.
+These captures are rendered from the current `main` interface with sample files and a sample key. Their `dev` label identifies the source build; a packaged release displays its own version tag.
 
 **One workspace for files, folders, and encrypted archives.**
 
@@ -34,6 +36,10 @@ These captures are rendered from the current interface with sample files and a s
 **Post-quantum encryption with the optional Parano cascade and vault-size rounding.**
 
 ![CRDF KyberVault encrypting a file and folder with a post-quantum key, Parano mode and vault-size rounding](docs/screenshots/encrypt-parano-en.png)
+
+**A single file keeps its name in the suggested vault path; passphrase mode needs no public key.**
+
+![CRDF KyberVault showing passphrase protection and the suggested Annual report.pdf.tar.age vault name](docs/screenshots/encrypt-passphrase-en.png)
 
 **Decryption appears automatically when an encrypted archive is selected, including its signature check.**
 
@@ -85,8 +91,10 @@ go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-The engine and interface can be tested independently. The `docscreenshot` test renders all six documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
+The engine and interface can be tested independently. The `docscreenshot` test renders all eight documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
 
 Every pull request and push to `main` runs uncached encryption/decryption tests on Windows, macOS Intel, macOS Apple Silicon, and Linux. The end-to-end matrix checks all three vault modes with mixed files, folders, empty and binary files, executable permissions, and size padding. Additional scenarios reject incorrect credentials, altered ciphertext, cancellation, and existing destinations; they also restore a signed Parano vault through its recovery key. Linux runs the suite under the race detector, and a weekly job fuzzes archive paths and OpenPGP headers. [CI workflow](.github/workflows/ci.yml) · [Fuzz workflow](.github/workflows/fuzz.yml)
+
+[Automated test matrix, local commands, and remaining platform checks](docs/TESTING.md)
 
 The source code is licensed under Apache-2.0. The word-list attribution is in `NOTICE`. [License](LICENSE) · [Attribution](NOTICE)
