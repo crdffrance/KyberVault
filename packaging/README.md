@@ -6,6 +6,8 @@
 
 Successful pushes to `main` publish immutable development prereleases tagged `main-<commit SHA>`. Protected `vX.Y.Z-alpha.N` tags on `main` publish numbered alpha prereleases; protected `vX.Y.Z` tags publish stable releases. Both workflows build natively on Windows 11 x64, macOS 15 Intel and Apple Silicon, and Ubuntu 24.04 x64. They publish an `.exe`, two macOS `.app` bundles in `.tar.gz` archives, a `.deb`, a portable Linux `.tar.gz`, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub build attestations.
 
+For `v0.1.1-alpha.1`, the Debian package version is `0.1.1~alpha1`, so Debian orders the eventual `0.1.1` stable package after it. The application and release assets retain the full alpha tag.
+
 **The Windows executable has no Authenticode signature. The macOS application has a complete ad-hoc bundle signature, but no Apple Developer ID signature or notarization.** An ad-hoc signature checks the bundle's internal integrity; it does not identify a publisher or make Gatekeeper trust the app. A GitHub attestation establishes build provenance, not operating-system trust. These limitations apply to numbered releases as well as `main` prereleases.
 
 Download the package for your architecture from [Releases](https://github.com/crdffrance/KyberVault/releases). Compare its SHA-256 digest with `SHA256SUMS` and verify the attestation:

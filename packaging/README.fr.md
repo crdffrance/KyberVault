@@ -6,6 +6,8 @@
 
 Chaque push réussi sur `main` publie une préversion de développement immuable `main-<SHA du commit>`. Les tags protégés `vX.Y.Z-alpha.N` sur `main` publient des alphas numérotées ; les tags protégés `vX.Y.Z` publient des versions stables. Les deux chaînes compilent nativement pour Windows 11 x64, macOS 15 Intel et Apple Silicon, ainsi qu'Ubuntu 24.04 x64. Elles publient un `.exe`, deux bundles macOS `.app` dans des archives `.tar.gz`, un `.deb`, une archive Linux portable, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations GitHub.
 
+Pour `v0.1.1-alpha.1`, le paquet Debian porte la version `0.1.1~alpha1`, afin que Debian considère la future version stable `0.1.1` comme plus récente. L'application et les fichiers de la Release conservent le tag alpha complet.
+
 **L'exécutable Windows ne porte pas de signature Authenticode. L'application macOS possède une signature ad hoc complète du bundle, mais aucun certificat Apple Developer ID ni notarisation.** La signature ad hoc vérifie l'intégrité interne du bundle ; elle n'identifie aucun éditeur et ne rend pas l'application fiable pour Gatekeeper. L'attestation GitHub établit la provenance du build, sans constituer une approbation par le système d'exploitation. Ces limites valent aussi pour les versions numérotées.
 
 Téléchargez le paquet adapté à votre architecture depuis [Releases](https://github.com/crdffrance/KyberVault/releases). Comparez son empreinte SHA-256 avec `SHA256SUMS` et vérifiez l'attestation :
