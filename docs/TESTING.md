@@ -17,6 +17,8 @@ Every pull request, push to `main`, and numbered release build runs the Go test 
 
 Other tests cover the GUI's mode selection and archive recognition, detached-signature failures, unsafe TAR entries, damaged final authentication tags, OpenPGP profile validation, update signatures, and progress calculations. These are regression checks for the specified cases; they cannot establish that every possible input or operating-system condition is safe.
 
+`TestReleaseListPaginatesBeyondFormerTotalSizeLimit` serves a GitHub-style release list larger than the former 128 KiB total limit. It checks that the updater reads the later page instead of failing before manifest verification. Separate tests check signed manifests, release-channel ordering, and changed update packages.
+
 ## Run locally
 
 Install Go 1.27.4 and the [Fyne prerequisites](https://docs.fyne.io/started/quick/) for your platform. From the repository root:

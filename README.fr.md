@@ -6,11 +6,11 @@ CRDF KyberVault chiffre des fichiers et des dossiers localement. La première ve
 
 ## Télécharger
 
-La première alpha numérotée est [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1). Elle est destinée aux essais : conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Choisissez un paquet dans **Assets** sur [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Chaque push sur `main` dont les tests réussissent y publie aussi une préversion de développement. Chaque release contient les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub. Les tags protégés `vX.Y.Z-alpha.N` et `vX.Y.Z` publient respectivement les versions alpha et stables.
+Pour les fonctions décrites ci-dessous, téléchargez [main-b87bb71](https://github.com/crdffrance/KyberVault/releases/tag/main-b87bb71c07f8efb2f10dda7c7989916398054a77) ou une préversion de développement `main-<SHA du commit>` plus récente depuis [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie une préversion avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
 
-L’alpha numérotée précède les dernières améliorations de nommage, de conservation des droits d’exécution et de tests automatiques. Pour les fonctions décrites ci-dessous, choisissez une préversion de développement `main-<SHA du commit>` plus récente dans Releases.
+La première alpha numérotée, [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1), reste disponible pour les essais, mais précède les dernières améliorations de nommage, de conservation des droits d’exécution, de tests automatiques et de mise à jour. Une alpha numérotée ne passe pas automatiquement sur le canal de développement `main`. Les tags protégés `vX.Y.Z-alpha.N` et `vX.Y.Z` publient respectivement les versions alpha et stables.
 
-| Système | Fichier `v0.1.1-alpha.1` |
+| Système | Fichier historique `v0.1.1-alpha.1` |
 |---|---|
 | Windows 11 x64 | `KyberVault-v0.1.1-alpha.1-windows-amd64.exe` |
 | macOS 15+, Intel | `KyberVault-v0.1.1-alpha.1-macos-amd64-unsigned.tar.gz` |
@@ -24,6 +24,8 @@ Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et 
 CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente de son canal : les préversions `main` restent sur `main`, les versions alpha passent à une alpha plus récente ou à une version stable plus récente, et les versions stables restent sur les versions stables. Cliquez sur **Mises à jour** dans l’en-tête de la fenêtre ou utilisez **Mises à jour → Vérifier les mises à jour** dans la barre de menus. Sous macOS, cette barre se trouve tout en haut de l’écran, hors de la fenêtre. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
 
 Windows remplace le `.exe` autonome ; macOS remplace `KyberVault.app` après contrôle de la signature du bundle ; Linux met à jour le binaire portable ou passe par `pkexec`/`dpkg` pour un `.deb`. Le dossier d'installation doit être modifiable, ou le système doit autoriser le gestionnaire de paquets. Cette signature de mise à jour est distincte des signatures Apple Developer ID et Windows Authenticode : des alertes du système peuvent subsister. [Configuration de la clé et limites](packaging/README.fr.md#signature-des-mises-à-jour-automatiques)
+
+Si une ancienne version affiche **`update check failed: release list exceeds its size limit`**, installez manuellement [main-b87bb71](https://github.com/crdffrance/KyberVault/releases/tag/main-b87bb71c07f8efb2f10dda7c7989916398054a77) ou une préversion `main` plus récente. Le vérificateur concerné ne peut pas découvrir sa propre correction. Choisissez le paquet adapté, vérifiez-le et remplacez l’ancienne application ; vos coffres et sauvegardes de clés n’ont pas à être recréés. Le vérificateur corrigé consulte les 30 releases GitHub les plus récentes par pages limitées à 10 entrées et continue d’exiger un manifeste de mise à jour signé. [Installation manuelle et vérification](packaging/README.fr.md#corriger-une-erreur-de-recherche-de-mise-à-jour)
 
 ## Captures d’écran
 
