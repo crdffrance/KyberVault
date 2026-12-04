@@ -75,11 +75,11 @@ jobs:
           go mod tidy -diff
           go mod verify
 
-      - name: Vet and test
+      - name: Vet and test encryption/decryption scenarios
         shell: bash
         run: |
           go vet -mod=readonly -trimpath ./...
-          go test -mod=readonly -trimpath ./...
+          go test -mod=readonly -trimpath -count=1 ./...
 
       - name: Render documentation screenshots
         if: runner.os == 'Linux' && github.event_name == 'pull_request'
@@ -106,7 +106,7 @@ jobs:
       - name: Test with the race detector
         if: runner.os == 'Linux'
         shell: bash
-        run: go test -mod=readonly -race ./...
+        run: go test -mod=readonly -race -count=1 ./...
 
       - name: Build native package
         shell: bash
