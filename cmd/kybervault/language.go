@@ -68,6 +68,7 @@ func (d *desktop) changeLanguage(value uiLanguage) {
 
 	d.language = value
 	d.buildWorkspace()
+	d.encrypt.setCredentialMode(previousEncrypt.passphraseOnly)
 	d.encrypt.setProtectionMode(previousEncrypt.mode)
 	if previousEncrypt.recipient != "" {
 		if err := d.encrypt.setRecipient(previousEncrypt.recipient); err != nil {

@@ -43,29 +43,91 @@ func TestEndToEndArchiveMatrix(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano, ModeUltraParano} {
-		t.Run(string(mode), func(t *testing.T) {
-			archive := filepath.Join(root, "matrix-"+string(mode)+".vault")
+	for _, scenario := range []struct {
+		name      string
+		mode      Mode
+		keyAccess bool
+	}{
+		{"passphrase", ModePassphrase, false},
+		{"post-quantum-key", ModeHybrid, true},
+		{"passphrase-parano", ModeParano, false},
+		{"key-parano", ModeParano, true},
+		{"passphrase-ultra", ModeUltraParano, false},
+		{"key-ultra", ModeUltraParano, true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			archive := filepath.Join(root, "matrix-"+scenario.name+".vault")
 			request := EncryptRequest{
 				Sources: []string{project, program}, Destination: archive,
-				Mode: mode, Passphrase: vaultPhrase, Recipient: recipient, PadSize: true,
+				Mode: scenario.mode, Passphrase: vaultPhrase, PadSize: true,
+			}
+			if scenario.keyAccess {
+				request.Recipient = recipient
 			}
 			if err := Encrypt(t.Context(), request, nil); err != nil {
 				t.Fatal(err)
 			}
-			if inspected, err := Inspect(archive); err != nil || inspected != mode {
-				t.Fatalf("inspect = %q, %v; want %q", inspected, err, mode)
+			if inspected, err := Inspect(archive); err != nil || inspected != scenario.mode {
+				t.Fatalf("inspect = %q, %v; want %q", inspected, err, scenario.mode)
 			}
-			destination := filepath.Join(root, "restored-"+string(mode))
-			if err := Decrypt(t.Context(), DecryptRequest{
-				Archive: archive, Destination: destination, Passphrase: vaultPhrase,
-				IdentityFile: backup, IdentityPassphrase: keyPhrase,
-			}, nil); err != nil {
+			destination := filepath.Join(root, "restored-"+scenario.name)
+			restore := DecryptRequest{Archive: archive, Destination: destination, Passphrase: vaultPhrase}
+			if scenario.keyAccess {
+				restore.IdentityFile, restore.IdentityPassphrase = backup, keyPhrase
+			}
+			if err := Decrypt(t.Context(), restore, nil); err != nil {
 				t.Fatal(err)
 			}
 			assertRestoredTree(t, destination, files, []string{
 				"Projet été", "Projet été/docs", "Projet été/docs/empty folder",
 			})
+			checkNoStage(t, root)
+		})
+	}
+}
+
+func TestPassphraseCascadesRoundTripWithoutPrivateKey(t *testing.T) {
+	root := t.TempDir()
+	source := filepath.Join(root, "binary.exe")
+	contents := []byte{0, 1, 2, 255, 0, 127}
+	putFile(t, source, contents)
+	const phrase = "independent passphrase for a cascaded vault"
+	for _, mode := range []Mode{ModeParano, ModeUltraParano} {
+		t.Run(string(mode), func(t *testing.T) {
+			archive := filepath.Join(root, "phrase-"+string(mode)+".vault")
+			if err := Encrypt(t.Context(), EncryptRequest{
+				Sources: []string{source}, Destination: archive, Mode: mode,
+				Passphrase: phrase, PadSize: true,
+			}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := Inspect(archive); err != nil || got != mode {
+				t.Fatalf("inspect = %q, %v; want %q", got, err, mode)
+			}
+			for name, mutate := range map[string]func(*DecryptRequest){
+				"wrong phrase": func(req *DecryptRequest) { req.Passphrase = "incorrect phrase" },
+				"key selected": func(req *DecryptRequest) { req.IdentityFile = filepath.Join(root, "unused.key.age") },
+			} {
+				t.Run(name, func(t *testing.T) {
+					req := DecryptRequest{
+						Archive: archive, Destination: filepath.Join(root, string(mode)+"-"+name),
+						Passphrase: phrase,
+					}
+					mutate(&req)
+					if err := Decrypt(t.Context(), req, nil); err == nil {
+						t.Fatal("an incorrect credential combination opened the vault")
+					}
+					checkAbsent(t, req.Destination)
+					checkNoStage(t, root)
+				})
+			}
+			destination := filepath.Join(root, "restored-phrase-"+string(mode))
+			if err := Decrypt(t.Context(), DecryptRequest{
+				Archive: archive, Destination: destination, Passphrase: phrase,
+			}, nil); err != nil {
+				t.Fatal(err)
+			}
+			checkContents(t, filepath.Join(destination, "binary.exe"), contents)
 			checkNoStage(t, root)
 		})
 	}
@@ -143,10 +205,14 @@ func TestEndToEndRejectsWrongCredentials(t *testing.T) {
 	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano, ModeUltraParano} {
 		t.Run(string(mode), func(t *testing.T) {
 			archive := filepath.Join(root, string(mode)+".vault")
-			if err := Encrypt(t.Context(), EncryptRequest{
+			encrypt := EncryptRequest{
 				Sources: []string{source}, Destination: archive, Mode: mode,
-				Passphrase: vaultPhrase, Recipient: recipient,
-			}, nil); err != nil {
+				Passphrase: vaultPhrase,
+			}
+			if mode != ModePassphrase {
+				encrypt.Recipient = recipient
+			}
+			if err := Encrypt(t.Context(), encrypt, nil); err != nil {
 				t.Fatal(err)
 			}
 			base := DecryptRequest{

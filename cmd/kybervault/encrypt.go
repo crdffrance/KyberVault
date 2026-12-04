@@ -31,8 +31,10 @@ type encryptView struct {
 	sourceCount   *widget.Label
 
 	mode                vault.Mode
+	passphraseOnly      bool
 	protection          *widget.Select
 	keyControls         *fyne.Container
+	modeControls        *fyne.Container
 	parano              *widget.Check
 	ultra               *widget.Check
 	paranoPhrase        string
@@ -65,11 +67,7 @@ func newEncryptView(d *desktop) *encryptView {
 	keyMode := d.t("Clé post-quantique", "Post-quantum key")
 	passphraseMode := d.t("Phrase secrète", "Passphrase")
 	e.protection = widget.NewSelect([]string{keyMode, passphraseMode}, func(selected string) {
-		if selected == passphraseMode && e.mode != vault.ModePassphrase {
-			e.setProtectionMode(vault.ModePassphrase)
-		} else if selected == keyMode && e.mode == vault.ModePassphrase {
-			e.setProtectionMode(vault.ModeHybrid)
-		}
+		e.setCredentialMode(selected == passphraseMode)
 	})
 	protectionLabel := widget.NewLabelWithStyle(d.t("Protection", "Protection"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
 	protectionRow := container.NewBorder(nil, nil, protectionLabel, nil, e.protection)
@@ -79,30 +77,31 @@ func newEncryptView(d *desktop) *encryptView {
 	e.chooseRecovery = widget.NewButton(d.t("Ajouter une clé de secours", "Add a recovery key"), e.showRecoveryDialog)
 	e.padding = widget.NewCheck(d.t("Arrondir la taille du coffre", "Round vault size"), func(bool) { e.refresh() })
 	e.parano = widget.NewCheck(d.t("Mode Parano", "Parano mode"), func(enabled bool) {
-		if e.mode == vault.ModePassphrase || enabled == (e.mode == vault.ModeParano) {
+		if enabled == (e.mode == vault.ModeParano) {
 			return
 		}
 		if enabled {
 			e.setProtectionMode(vault.ModeParano)
 		} else if e.mode == vault.ModeParano {
-			e.setProtectionMode(vault.ModeHybrid)
+			e.setStandardMode()
 		}
 	})
 	e.ultra = widget.NewCheck(d.t("Mode Ultra Parano", "Ultra Parano mode"), func(enabled bool) {
-		if e.mode == vault.ModePassphrase || enabled == (e.mode == vault.ModeUltraParano) {
+		if enabled == (e.mode == vault.ModeUltraParano) {
 			return
 		}
 		if enabled {
 			e.setProtectionMode(vault.ModeUltraParano)
 		} else if e.mode == vault.ModeUltraParano {
-			e.setProtectionMode(vault.ModeHybrid)
+			e.setStandardMode()
 		}
 	})
 	keyRow := container.NewBorder(nil, nil, nil, e.chooseKey, e.keyState)
 	recoveryRow := container.NewBorder(nil, nil, nil, e.chooseRecovery, e.recoveryState)
-	paranoRow := container.NewBorder(nil, nil, e.parano, nil, wrappingLabel(d.t("Ajoute une phrase secrète au coffre.", "Adds a passphrase to the vault.")))
+	paranoRow := container.NewBorder(nil, nil, e.parano, nil, wrappingLabel(d.t("Ajoute une couche de chiffrement au coffre.", "Adds an encryption layer to the vault.")))
 	ultraRow := container.NewBorder(nil, nil, e.ultra, nil, wrappingLabel(d.t("Trois familles de chiffrement en cascade.", "Three cipher families in a cascade.")))
-	e.keyControls = container.NewVBox(keyRow, recoveryRow, paranoRow, ultraRow)
+	e.keyControls = container.NewVBox(keyRow, recoveryRow)
+	e.modeControls = container.NewVBox(paranoRow, ultraRow)
 
 	e.output = newOutputPicker(d, d.t("Nom du coffre", "Vault name"), d.t("Coffre", "Vault"), e.refresh)
 	e.outputState = pathLabel("")
@@ -112,7 +111,7 @@ func newEncryptView(d *desktop) *encryptView {
 		"Archive automatique : fichiers, dossiers et binaires sont réunis dans un seul coffre.",
 		"Automatic archive: files, folders and binaries are combined in one vault.",
 	))
-	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, e.padding, archiveNote, widget.NewSeparator(), outputRow)))
+	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, e.modeControls, e.padding, archiveNote, widget.NewSeparator(), outputRow)))
 
 	e.submit = widget.NewButton(d.t("Chiffrer", "Encrypt"), e.submitEncrypt)
 	e.submit.Importance = widget.HighImportance
@@ -124,13 +123,23 @@ func newEncryptView(d *desktop) *encryptView {
 
 func (e *encryptView) setProtectionMode(mode vault.Mode) {
 	d := e.desktop
-	label := d.t("Clé post-quantique", "Post-quantum key")
-	if mode == vault.ModePassphrase {
-		label = d.t("Phrase secrète", "Passphrase")
-	} else if mode != vault.ModeParano && mode != vault.ModeUltraParano {
+	previousMode, previousPassphrase := e.mode, e.passphraseOnly
+	switch mode {
+	case vault.ModePassphrase:
+		e.passphraseOnly = true
+	case vault.ModeHybrid:
+		e.passphraseOnly = false
+	case vault.ModeParano, vault.ModeUltraParano:
+		// Keep the selected credential type while changing the cascade.
+	default:
 		mode = vault.ModeHybrid
+		e.passphraseOnly = false
 	}
-	if e.mode != mode {
+	label := d.t("Clé post-quantique", "Post-quantum key")
+	if e.passphraseOnly {
+		label = d.t("Phrase secrète", "Passphrase")
+	}
+	if previousMode != mode || previousPassphrase != e.passphraseOnly {
 		e.paranoPhrase = ""
 	}
 	e.mode = mode
@@ -140,6 +149,27 @@ func (e *encryptView) setProtectionMode(mode vault.Mode) {
 	e.parano.SetChecked(mode == vault.ModeParano)
 	e.ultra.SetChecked(mode == vault.ModeUltraParano)
 	e.refresh()
+}
+
+func (e *encryptView) setCredentialMode(passphraseOnly bool) {
+	if e.passphraseOnly == passphraseOnly {
+		return
+	}
+	e.passphraseOnly = passphraseOnly
+	if e.mode == vault.ModeHybrid || e.mode == vault.ModePassphrase {
+		e.setStandardMode()
+		return
+	}
+	e.paranoPhrase = ""
+	e.setProtectionMode(e.mode)
+}
+
+func (e *encryptView) setStandardMode() {
+	if e.passphraseOnly {
+		e.setProtectionMode(vault.ModePassphrase)
+	} else {
+		e.setProtectionMode(vault.ModeHybrid)
+	}
 }
 
 func (e *encryptView) addSources(paths []string) error {
@@ -433,11 +463,12 @@ func (e *encryptView) setOutputPath(path string) {
 func (e *encryptView) refresh() {
 	d := e.desktop
 	busy := d.job != nil
-	keyMode := e.mode != vault.ModePassphrase
+	keyMode := !e.passphraseOnly
 	setVisible(e.keyControls, keyMode)
 	setEnabled(!busy, e.protection, e.changeOutput)
 	setEnabled(!busy, e.padding)
-	setEnabled(!busy && keyMode, e.chooseKey, e.chooseRecovery, e.parano, e.ultra)
+	setEnabled(!busy && keyMode, e.chooseKey, e.chooseRecovery)
+	setEnabled(!busy, e.parano, e.ultra)
 	setEnabled(!busy, e.removeButtons...)
 	if e.recipient == "" {
 		e.keyState.SetText(d.t("Aucune clé publique sélectionnée", "No public key selected"))
@@ -497,7 +528,7 @@ func (e *encryptView) submitEncrypt() {
 		Mode:        e.mode,
 		PadSize:     e.padding.Checked,
 	}
-	if e.mode == vault.ModePassphrase {
+	if e.passphraseOnly {
 		e.confirmPassphrase(req)
 		return
 	}
@@ -551,9 +582,14 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 	saved.OnChanged = func(bool) { validate(phrase.Text) }
 	validate("")
 
+	note := d.t("Ce mode repose sur votre phrase, sans clé publique post-quantique. Préférez la phrase générée : une phrase personnelle courte ou réutilisée peut être devinée malgré scrypt.",
+		"This mode relies on your passphrase, without a post-quantum public key. Prefer the generated phrase: a short or reused personal phrase can be guessed despite scrypt.")
+	if req.Mode == vault.ModeParano || req.Mode == vault.ModeUltraParano {
+		note = d.t("La cascade utilise cette même phrase pour toutes ses couches, sans clé publique post-quantique. Elle ne renforce pas une phrase faible : préférez la phrase générée.",
+			"The cascade uses this same passphrase for all its layers, without a post-quantum public key. It cannot strengthen a weak passphrase: prefer the generated phrase.")
+	}
 	box := container.NewVBox(
-		wrappingLabel(d.t("Ce mode repose sur votre phrase, sans clé publique post-quantique. Préférez la phrase générée : une phrase personnelle courte ou réutilisée peut être devinée malgré scrypt.",
-			"This mode relies on your passphrase, without a post-quantum public key. Prefer the generated phrase: a short or reused personal phrase can be guessed despite scrypt.")),
+		wrappingLabel(note),
 		field(d.t("Phrase secrète", "Passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
 		field(d.t("Confirmer la phrase", "Confirm passphrase"), confirm),
 		copyNotice,

@@ -48,7 +48,10 @@ func TestRoundTripMixedSelection(t *testing.T) {
 			archive := filepath.Join(dir, string(mode)+".bin")
 			req := EncryptRequest{
 				Sources: []string{image, source, note, note}, Destination: archive,
-				Mode: mode, Passphrase: archivePhrase, Recipient: recipient,
+				Mode: mode, Passphrase: archivePhrase,
+			}
+			if mode != ModePassphrase {
+				req.Recipient = recipient
 			}
 			if err := Encrypt(ctx, req, nil); err != nil {
 				t.Fatal(err)
@@ -104,6 +107,18 @@ func TestRoundTripMixedSelection(t *testing.T) {
 	}
 }
 
+func TestPassphraseRecipientsRejectMixedKeyConfiguration(t *testing.T) {
+	for _, req := range []EncryptRequest{
+		{Mode: ModePassphrase, Passphrase: "test phrase", Recipient: "unexpected key"},
+		{Mode: ModeParano, Passphrase: "test phrase", Recipients: []string{"recovery without primary"}},
+		{Mode: ModeUltraParano, Passphrase: "test phrase", Recipients: []string{"recovery without primary"}},
+	} {
+		if _, err := encryptionRecipients(req); err == nil {
+			t.Fatalf("%s accepted an ambiguous passphrase and key configuration", req.Mode)
+		}
+	}
+}
+
 func TestRestoreRejectsUnsafeEntriesAndCorruption(t *testing.T) {
 	dir := t.TempDir()
 	ctx := context.Background()
@@ -150,10 +165,14 @@ func TestCorruptOrTruncatedVaultNeverPublishesFiles(t *testing.T) {
 	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano, ModeUltraParano} {
 		t.Run(string(mode), func(t *testing.T) {
 			archive := filepath.Join(dir, string(mode)+".tar.age")
-			if err := Encrypt(ctx, EncryptRequest{
+			req := EncryptRequest{
 				Sources: []string{source}, Destination: archive, Mode: mode,
-				Passphrase: vaultPhrase, Recipient: recipient,
-			}, nil); err != nil {
+				Passphrase: vaultPhrase,
+			}
+			if mode != ModePassphrase {
+				req.Recipient = recipient
+			}
+			if err := Encrypt(ctx, req, nil); err != nil {
 				t.Fatal(err)
 			}
 			original, err := os.ReadFile(archive)

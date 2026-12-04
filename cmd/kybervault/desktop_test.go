@@ -89,6 +89,33 @@ func TestRestoreParanoAllowsExistingCredentialCombinations(t *testing.T) {
 	}
 }
 
+func TestRestorePassphraseCascadesDoNotRequirePrivateKey(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	r := d.restore
+	for _, mode := range []vault.Mode{vault.ModeParano, vault.ModeUltraParano} {
+		r.mode = mode
+		r.archive = "coffre.tar.age.pgp"
+		r.output.directory = t.TempDir()
+		r.passphrase.SetText("phrase du coffre")
+		r.unsignedConfirm.SetChecked(true)
+		if r.submit.Disabled() || !r.keyBox.Visible() || !r.keyHint.Visible() || r.keyPassBox.Visible() {
+			t.Fatalf("%s should offer passphrase-only restore with an optional key", mode)
+		}
+		r.key = "unused.key.age"
+		r.updateKeyLabel()
+		r.refresh()
+		if !r.submit.Disabled() || !r.keyClear.Visible() {
+			t.Fatalf("%s should require the backup phrase when a key is selected", mode)
+		}
+		test.Tap(r.keyClear)
+		if r.key != "" || r.submit.Disabled() {
+			t.Fatalf("%s should allow removing the optional key", mode)
+		}
+	}
+}
+
 func TestWritePublicKeyNeverReplacesDestination(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "public.txt")
 	if err := writePublicKey(path, "public key"); err != nil {

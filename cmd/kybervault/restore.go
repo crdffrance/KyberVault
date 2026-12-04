@@ -31,6 +31,8 @@ type restoreView struct {
 	key             string
 	keyLabel        *widget.Label
 	keyButton       *widget.Button
+	keyClear        *widget.Button
+	keyHint         *widget.Label
 	keyPassphrase   *widget.Entry
 	keyPassBox      *fyne.Container
 	keyBox          *fyne.Container
@@ -61,11 +63,20 @@ func newRestoreView(d *desktop) *restoreView {
 	r.passphraseBox = field(d.t("Phrase du coffre", "Vault passphrase"), r.passphrase)
 	r.keyLabel = pathLabel(d.t("Clé privée", "Private key"))
 	r.keyButton = widget.NewButton(d.t("Choisir la clé", "Choose key"), r.chooseKey)
+	r.keyClear = widget.NewButton(d.t("Retirer la clé", "Remove key"), func() {
+		r.key = ""
+		r.keyPassphrase.SetText("")
+		r.updateKeyLabel()
+		r.refresh()
+	})
+	r.keyHint = wrappingLabel(d.t("Si ce coffre Parano ou Ultra Parano a été créé avec une clé post-quantique, sélectionnez sa clé privée. Sinon, laissez ce champ vide.",
+		"If this Parano or Ultra Parano vault was created with a post-quantum key, select its private key. Otherwise leave this field empty."))
 	r.keyPassphrase = widget.NewPasswordEntry()
 	r.keyPassphrase.OnChanged = func(string) { r.refresh() }
 	r.keyPassBox = field(d.t("Phrase de la clé privée", "Private key passphrase"), r.keyPassphrase)
 	r.keyBox = container.NewVBox(
-		container.NewBorder(nil, nil, nil, r.keyButton, r.keyLabel),
+		r.keyHint,
+		container.NewBorder(nil, nil, nil, container.NewHBox(r.keyButton, r.keyClear), r.keyLabel),
 		r.keyPassBox,
 	)
 	r.signingLabel = wrappingLabel(d.t("Coffre signé · choisissez la clé publique du signataire", "Signed vault · choose the signer's public key"))
@@ -220,14 +231,17 @@ func (r *restoreView) updateKeyLabel() {
 
 func (r *restoreView) refresh() {
 	busy := r.desktop.job != nil
-	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyButton, r.keyPassphrase, r.signingButton, r.signingConfirm, r.unsignedConfirm, r.outputToggle)
+	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyButton, r.keyClear, r.keyPassphrase, r.signingButton, r.signingConfirm, r.unsignedConfirm, r.outputToggle)
 	r.output.setEnabled(!busy)
 	needsPassphrase := r.mode == vault.ModePassphrase || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano
-	needsKey := r.mode == vault.ModeHybrid || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano
+	needsKey := r.mode == vault.ModeHybrid
+	optionalKey := r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano
 	setVisible(r.selection, r.archive != "")
 	setVisible(r.passphraseBox, needsPassphrase)
-	setVisible(r.keyBox, needsKey)
-	setVisible(r.keyPassBox, needsKey && r.key != "")
+	setVisible(r.keyBox, needsKey || optionalKey)
+	setVisible(r.keyHint, optionalKey)
+	setVisible(r.keyClear, r.key != "")
+	setVisible(r.keyPassBox, (needsKey || optionalKey) && r.key != "")
 	setVisible(r.signingBox, r.archive != "")
 	setVisible(r.signingButton, r.hasSignature)
 	setVisible(r.signingConfirm, r.hasSignature)
@@ -251,7 +265,7 @@ func (r *restoreView) refresh() {
 		invalid = r.desktop.t("Choisissez un coffre.", "Choose a vault.")
 	case needsPassphrase && r.passphrase.Text == "":
 		invalid = r.desktop.t("Saisissez la phrase du coffre.", "Enter the vault passphrase.")
-	case needsKey && (r.key == "" || r.keyPassphrase.Text == ""):
+	case (needsKey && r.key == "") || (r.key != "" && r.keyPassphrase.Text == ""):
 		invalid = r.desktop.t("Sélectionnez la sauvegarde de clé et saisissez sa phrase.", "Select the key backup and enter its passphrase.")
 	case r.hasSignature && (r.signingPublic == "" || !r.signingConfirm.Checked):
 		invalid = r.desktop.t("Vérifiez la clé publique du signataire.", "Verify the signer's public key.")
@@ -282,7 +296,7 @@ func (r *restoreView) submitRestore() {
 	if r.mode == vault.ModePassphrase || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano {
 		req.Passphrase = r.passphrase.Text
 	}
-	if r.mode == vault.ModeHybrid || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano {
+	if r.key != "" {
 		req.IdentityFile = r.key
 		req.IdentityPassphrase = r.keyPassphrase.Text
 	}

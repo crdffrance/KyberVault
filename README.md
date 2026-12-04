@@ -6,16 +6,16 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-For the features documented below, download [main-b87bb71](https://github.com/crdffrance/KyberVault/releases/tag/main-b87bb71c07f8efb2f10dda7c7989916398054a77) or a newer `main-<commit SHA>` development prerelease from [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+For all features documented below, download the newest `main-<commit SHA>` development prerelease from [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-The first numbered alpha, [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1), remains available for testing but predates the latest naming, archive-permission, automated-test, and updater improvements. A numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
+The latest numbered alpha, [v0.1.1-alpha.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.2), includes the earlier archive and updater improvements but predates passphrase cascades. A numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
 
-| System | Historical `v0.1.1-alpha.1` asset |
+| System | `v0.1.1-alpha.2` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-alpha.1-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.1-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.1-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.1-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-alpha.2-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.2-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.2-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.2-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
@@ -43,9 +43,9 @@ These captures are rendered from the current `main` interface with sample files 
 
 ![CRDF KyberVault showing the Ultra Parano option and the automatic archive destination](docs/screenshots/encrypt-ultra-en.png)
 
-**A single file keeps its name in the suggested vault path; passphrase mode needs no public key.**
+**A single file keeps its name in the suggested vault path; passphrase mode offers both cascades without a public key.**
 
-![CRDF KyberVault showing passphrase protection and the suggested Annual report.pdf.tar.age vault name](docs/screenshots/encrypt-passphrase-en.png)
+![CRDF KyberVault showing passphrase protection, Parano and Ultra Parano options, and the suggested Annual report.pdf.tar.age vault name](docs/screenshots/encrypt-passphrase-en.png)
 
 **Decryption appears automatically when an encrypted archive is selected, including its signature check.**
 
@@ -59,18 +59,20 @@ With one selected item, the suggested vault name follows that file or folder: `r
 
 During encryption and decryption, the status area shows processed data, progress, transfer speed and an estimated time left for the data phase. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
 
-| Mode | What you need to open the vault | Format |
-|---|---|---|
-| Post-quantum key (default) | The hybrid ML-KEM-768 + X25519 age private key | `.tar.age` |
-| Passphrase | The passphrase chosen during encryption | `.tar.age` |
-| Parano | The hybrid private key and the passphrase generated for this vault | `.tar.age.pgp` |
-| Ultra Parano | The hybrid private key and the passphrase generated for this vault | `.tar.age.pgp.ascon` |
+| Protection | Cascade | What you need to open the vault | Format |
+|---|---|---|---|
+| Post-quantum key (default) | Standard | The hybrid ML-KEM-768 + X25519 age private key | `.tar.age` |
+| Passphrase | Standard | The passphrase chosen during encryption | `.tar.age` |
+| Post-quantum key | Parano | The hybrid private key and the passphrase generated for this vault | `.tar.age.pgp` |
+| Passphrase | Parano | The passphrase chosen during encryption | `.tar.age.pgp` |
+| Post-quantum key | Ultra Parano | The hybrid private key and the passphrase generated for this vault | `.tar.age.pgp.ascon` |
+| Passphrase | Ultra Parano | The passphrase chosen during encryption | `.tar.age.pgp.ascon` |
 
-In **Post-quantum key** mode, select the recipient’s public key. You can add a distinct post-quantum recovery key kept offline; either private key can open the vault. Check **Parano mode** for two cipher families or **Ultra Parano mode** for three; the checkboxes are mutually exclusive and either mode also requires a generated vault passphrase. In **Passphrase** mode, KyberVault proposes a generated ten-word phrase first; you can replace it with your own and confirm it.
+Choose **Post-quantum key** or **Passphrase**, then optionally check **Parano mode** for two cipher families or **Ultra Parano mode** for three. The two checkboxes are mutually exclusive. In key mode, select the recipient’s public key. You can add a distinct post-quantum recovery key kept offline; either private key can open the vault. Parano and Ultra Parano then require an additional generated vault passphrase. In passphrase mode, KyberVault proposes a generated ten-word phrase; you can replace it with your own and confirm it. That same phrase unlocks every layer of the selected cascade. When opening a Parano vault, select a private key only if one was used to create it.
 
 **Round vault size** adds authenticated zero padding inside the encrypted stream. Small archives are rounded to 64 KiB, medium ones to 1 MiB, and large ones to 16 MiB boundaries. The encrypted file still reveals an approximate size, and this option uses more storage.
 
-Passphrase-only vaults do not use the post-quantum public-key mechanism. Their resistance to guessing depends on the passphrase; prefer the generated ten-word phrase. A short or reused personal phrase can be guessed despite scrypt. Keep the private-key backup and its passphrase separately, and test a full restore before relying on a vault. Never delete the original files until you have confirmed recovery.
+Passphrase-only vaults, including passphrase Parano and Ultra Parano vaults, do not use the post-quantum public-key mechanism. Their resistance to guessing depends on the passphrase; prefer the generated ten-word phrase. Additional cipher layers do not add entropy to a weak or reused phrase. Keep the private-key backup and its passphrase separately when using key protection, and test a full restore before relying on a vault. Never delete the original files until you have confirmed recovery.
 
 Use the **Keys** menu to create a post-quantum key, back up the private identity in an age file protected by its own passphrase, and share the public key. Verify the recipient’s public-key fingerprint through a trusted channel. To restore a Parano or Ultra Parano vault from a private-key backup, keep its passphrase and the vault passphrase separately.
 
@@ -84,7 +86,7 @@ The interface follows the system language on first launch. It uses French on a F
 
 - age streams the TAR through ChaCha20-Poly1305 using a randomly generated 128-bit file key. Passphrase vaults and key backups use scrypt with `logN=18`, which is also the maximum accepted when opening them. [age specification](https://c2sp.org/age)
 - **Parano** adds a binary OpenPGP layer with an independent AES-256-GCM session key. Argon2id protects that key with 64 MiB, three passes, and four lanes. The profile uses SKESK v6 and SEIPD v2 with 64 KiB chunks and a binary literal packet. The ten words of the generated passphrase are independently sampled from the 7,776-word EFF list. [OpenPGP RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html) · [Word-list attribution](NOTICE)
-- **Ultra Parano** wraps the Parano vault in authenticated 64 KiB Ascon-128a v1.2 frames. A separate Argon2id derivation uses a new random salt, 64 MiB, three passes, and four lanes. Its authenticated final frame detects truncation and trailing bytes. The three cipher families are ChaCha20-Poly1305, AES-256-GCM, and Ascon-128a; the hybrid ML-KEM-768 + X25519 recipient remains the post-quantum key mechanism. CIRCL's Ascon-128a v1.2 is distinct from the later NIST SP 800-232 Ascon-AEAD128 format, and this outer layer has a 128-bit key. Cascading layers increases complexity; it is not a substitute for an independent cryptographic review. [CIRCL Ascon package](https://pkg.go.dev/github.com/cloudflare/circl/cipher/ascon)
+- **Ultra Parano** wraps the Parano vault in authenticated 64 KiB Ascon-128a v1.2 frames. A separate Argon2id derivation uses a new random salt, 64 MiB, three passes, and four lanes. Its authenticated final frame detects truncation and trailing bytes. The three cipher families are ChaCha20-Poly1305, AES-256-GCM, and Ascon-128a; the hybrid ML-KEM-768 + X25519 recipient is used only when key protection is selected. CIRCL's Ascon-128a v1.2 is distinct from the later NIST SP 800-232 Ascon-AEAD128 format, and this outer layer has a 128-bit key. Cascading layers increases complexity; it is not a substitute for an independent cryptographic review. [CIRCL Ascon package](https://pkg.go.dev/github.com/cloudflare/circl/cipher/ascon)
 - Optional detached signatures use Go's ML-DSA-65 implementation over SHA-512 of the complete encrypted vault, with the application context `KyberVault archive SHA-512 v1`. The private signing seed is stored in a separate passphrase-protected age backup. `.sig` is a KyberVault format, not a generic OpenPGP signature.
 - To recover an archive outside KyberVault, open a `.tar.age` vault with age 1.4 and extract the TAR. For Parano, first open the wrapper with an OpenPGP implementation that supports RFC 9580, GCM, and Argon2id, then use age and tar. Ultra Parano adds a KyberVault-specific Ascon framing layer that must be removed before the OpenPGP layer; age or OpenPGP alone cannot open it. A private-key backup stores a standard age identity in a passphrase-protected age file.
 
@@ -101,7 +103,7 @@ go run -mod=readonly ./cmd/kybervault
 
 The engine and interface can be tested independently. The `docscreenshot` test renders all ten documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
 
-Every pull request and push to `main` runs uncached encryption/decryption tests on Windows, macOS Intel, macOS Apple Silicon, and Linux. The end-to-end matrix checks all four vault modes with mixed files, folders, empty and binary files, executable permissions, and size padding. Additional scenarios reject incorrect credentials, altered ciphertext, cancellation, and existing destinations; they also restore a signed Parano vault through its recovery key. Linux runs the suite under the race detector, and a weekly job fuzzes archive paths and encrypted headers. [CI workflow](.github/workflows/ci.yml) · [Fuzz workflow](.github/workflows/fuzz.yml)
+Every pull request and push to `main` runs uncached encryption/decryption tests on Windows, macOS Intel, macOS Apple Silicon, and Linux. The end-to-end tests cover all six protection and cascade combinations with mixed files, folders, empty and binary files, executable permissions, and size padding. Additional scenarios reject incorrect credentials, altered ciphertext, cancellation, and existing destinations; they also restore a signed Parano vault through its recovery key. Linux runs the suite under the race detector, and a weekly job fuzzes archive paths and encrypted headers. [CI workflow](.github/workflows/ci.yml) · [Fuzz workflow](.github/workflows/fuzz.yml)
 
 [Automated test matrix, local commands, and remaining platform checks](docs/TESTING.md)
 
