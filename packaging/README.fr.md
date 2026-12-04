@@ -17,6 +17,20 @@ gh attestation verify KyberVault-*.tar.gz --repo crdffrance/KyberVault
 
 Indiquez le nom exact du fichier téléchargé si plusieurs archives se trouvent dans le même dossier. Sous Windows, utilisez `Get-FileHash FICHIER -Algorithm SHA256` dans PowerShell. [Le guide GitHub](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) précise ce que garantit l'attestation.
 
+## Signature des mises à jour automatiques
+
+L'application contient une clé publique ML-DSA-65. La CI signe `update-manifest.json` avec la clé privée correspondante et publie `update-manifest.sig` avec les paquets. Le manifeste lie le tag, le numéro de build, les noms de paquets, leurs tailles et leurs empreintes SHA-256. L'interface vérifie ces données avant le téléchargement ; un programme auxiliaire les revérifie juste avant l'installation. Une Release non signée ou mal signée n'est jamais installée automatiquement. Cette signature authentifie les métadonnées de mise à jour ; elle ne remplace ni Authenticode, ni Apple Developer ID, ni la notarisation.
+
+La clé privée créée pour ce dépôt se trouve dans le fichier local `.secrets/update-signing-seed.b64`, ignoré par Git. Sauvegardez-la de façon sûre hors de cet ordinateur. Le propriétaire du dépôt doit configurer une fois le secret GitHub Actions :
+
+```sh
+gh secret set UPDATE_SIGNING_SEED < .secrets/update-signing-seed.b64
+```
+
+Sans ce secret, les workflows continuent à publier les paquets mais omettent les métadonnées de mise à jour ; ces Releases ne peuvent pas être installées automatiquement. Une mauvaise clé fait échouer la publication avant la création de la Release. Ne commitez pas la clé privée et ne la collez pas dans un workflow ou une issue. En cas de perte, la clé publique intégrée doit être changée dans un nouveau build ; les anciennes installations ne peuvent pas faire confiance automatiquement à la nouvelle clé. En cas de compromission, arrêtez les mises à jour signées et diffusez un nouveau build fiable par un autre canal.
+
+Les préversions de développement et les versions numérotées sont deux canaux distincts. L'application cherche les mises à jour au démarrage ou depuis **Mises à jour → Vérifier les mises à jour**, puis demande l'accord avant installation. Sous Windows et pour l'archive Linux portable, le dossier d'installation doit être modifiable ; le `.deb` demande `pkexec` et une autorisation du système. Sous macOS, l'application doit se trouver dans un bundle `KyberVault.app` modifiable. Gatekeeper peut encore bloquer une mise à jour non notarisée et signée de manière ad hoc.
+
 ## Ouverture sous macOS
 
 Après vérification, extrayez l'archive correspondant à votre Mac (`arm64` pour Apple Silicon ; `amd64` pour Intel), puis déplacez `KyberVault.app` dans Applications. Si Gatekeeper le bloque, essayez de l'ouvrir une fois, puis utilisez **Réglages Système → Confidentialité et sécurité → Ouvrir quand même** si vous avez vérifié cette version et lui faites confiance. macOS propose cette exception pour une application donnée ; elle peut être indisponible sur un Mac administré. Ne désactivez pas Gatekeeper globalement et ne supprimez pas l'attribut de quarantaine. [Instructions Apple](https://support.apple.com/fr-fr/102445)

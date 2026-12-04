@@ -70,9 +70,18 @@ func (d *desktop) changeLanguage(value uiLanguage) {
 	d.buildWorkspace()
 	d.encrypt.setProtectionMode(previousEncrypt.mode)
 	if previousEncrypt.recipient != "" {
-		// The recipient was already validated when it was selected.
-		_ = d.encrypt.setRecipient(previousEncrypt.recipient)
+		if err := d.encrypt.setRecipient(previousEncrypt.recipient); err != nil {
+			d.chrome.showSelectionError(d.errorText(err))
+			return
+		}
 	}
+	if previousEncrypt.recoveryRecipient != "" {
+		if err := d.encrypt.setRecoveryRecipient(previousEncrypt.recoveryRecipient); err != nil {
+			d.chrome.showSelectionError(d.errorText(err))
+			return
+		}
+	}
+	d.encrypt.padding.SetChecked(previousEncrypt.padding.Checked)
 	if previousEncrypt.outputCustomized {
 		if output, err := previousEncrypt.output.finalPath(); err == nil {
 			d.encrypt.setOutputPath(output)

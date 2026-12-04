@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"filippo.io/age"
 	"fyne.io/fyne/v2/test"
 	"github.com/crdffrance/KyberVault/internal/l10n"
 	"github.com/crdffrance/KyberVault/internal/vault"
@@ -61,5 +62,46 @@ func TestChangingLanguageKeepsSelectionAndTranslatesRestore(t *testing.T) {
 	}
 	if d.restore.passphrase.Text != "" || !d.restore.submit.Disabled() {
 		t.Fatal("switching languages should clear the restore secret")
+	}
+}
+
+func TestChangingLanguageKeepsRecoveryRecipientAndPadding(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	app.Preferences().SetString(languagePreference, "fr")
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	source := writeSelectionFile(t, filepath.Join(t.TempDir(), "document.txt"), nil)
+	d.acceptSelection([]string{source})
+
+	primary, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recovery, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := d.encrypt.setRecipient(primary.Recipient().String()); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.encrypt.setRecoveryRecipient(recovery.Recipient().String()); err != nil {
+		t.Fatal(err)
+	}
+	d.encrypt.padding.SetChecked(true)
+
+	for _, language := range []uiLanguage{english, french} {
+		d.changeLanguage(language)
+		if got := d.encrypt.recipient; got != primary.Recipient().String() {
+			t.Fatalf("primary recipient after %s = %q", language, got)
+		}
+		if got := d.encrypt.recoveryRecipient; got != recovery.Recipient().String() {
+			t.Fatalf("recovery recipient after %s = %q", language, got)
+		}
+		if !d.encrypt.padding.Checked {
+			t.Fatalf("padding was disabled after changing language to %s", language)
+		}
+		if d.encrypt.submit.Disabled() {
+			t.Fatalf("encryption became unavailable after changing language to %s", language)
+		}
 	}
 }

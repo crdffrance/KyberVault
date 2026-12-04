@@ -2,7 +2,7 @@
 
 [Download from GitHub Releases](https://github.com/crdffrance/KyberVault/releases) · [Français](README.fr.md) · [Build status](https://github.com/crdffrance/KyberVault/actions)
 
-KyberVault encrypts files and folders in an offline desktop application. The initial targets are Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64.
+KyberVault encrypts files and folders locally. The initial targets are Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64. Encryption and decryption work offline; update checks contact GitHub Releases.
 
 ## Download
 
@@ -16,6 +16,12 @@ Open [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) and ch
 | Ubuntu 24.04 x64 | `KyberVault-main-<commit SHA>-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
+
+## Automatic updates
+
+KyberVault checks GitHub Releases after startup and offers a newer build from the same channel: `main` prereleases update to newer `main` prereleases, and numbered releases update to newer numbered releases. You can also use **Updates → Check for updates**. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
+
+Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and verifies its bundle signature; Linux updates a portable binary or invokes the system's `pkexec`/`dpkg` flow for a `.deb` installation. The installation location must be writable, or the system must grant the required package-manager permission. The update signature is independent of Apple Developer ID and Windows Authenticode, so operating-system trust warnings can still appear. [Updater key setup and limitations](packaging/README.md#automatic-update-signing)
 
 ## Screenshots
 
@@ -43,17 +49,17 @@ Drop files and folders into the window or select them with the file pickers. Kyb
 
 In **Post-quantum key** mode, select the recipient’s public key. You can add a distinct post-quantum recovery key kept offline; either private key can open the vault. Enable **Parano mode** to also require its independent passphrase. In **Passphrase** mode, KyberVault proposes a generated ten-word phrase first; you can replace it with your own and confirm it.
 
-**Hide vault size** adds authenticated zero padding inside the encrypted stream. Small archives are rounded to 64 KiB, medium ones to 1 MiB, and large ones to 16 MiB boundaries. The encrypted file still reveals an approximate size, and this option uses more storage.
+**Round vault size** adds authenticated zero padding inside the encrypted stream. Small archives are rounded to 64 KiB, medium ones to 1 MiB, and large ones to 16 MiB boundaries. The encrypted file still reveals an approximate size, and this option uses more storage.
 
-Passphrase-only vaults do not use the post-quantum public-key mechanism. Their resistance to guessing depends on the passphrase; prefer a generated phrase. Keep the private-key backup and its passphrase separately, and test a full restore before relying on a vault. Never delete the original files until you have confirmed recovery.
+Passphrase-only vaults do not use the post-quantum public-key mechanism. Their resistance to guessing depends on the passphrase; prefer the generated ten-word phrase. A short or reused personal phrase can be guessed despite scrypt. Keep the private-key backup and its passphrase separately, and test a full restore before relying on a vault. Never delete the original files until you have confirmed recovery.
 
 Use the **Keys** menu to create a post-quantum key, back up the private identity in an age file protected by its own passphrase, and share the public key. Verify the recipient’s public-key fingerprint through a trusted channel. To restore a Parano vault from a private-key backup, keep its passphrase and the vault passphrase separately.
 
-For a shared vault, **Keys → Create a signing key** creates a separate ML-DSA-65 signing key backup and public key. **File → Sign a vault** writes a detached `.sig` file beside an existing vault. Send both files and give the recipient the signing public key through a trusted channel. When the `.sig` file is present, KyberVault requires that trusted public key and verifies the signature before publishing restored files. If you expected a signature and the `.sig` file is missing, stop: a sender's signature cannot be inferred from the encrypted vault alone. Signatures establish who signed the ciphertext; they do not encrypt it.
+For a shared vault, **Keys → Create a signing key** creates a separate ML-DSA-65 signing key backup and public key. **File → Sign a vault** writes a detached `.sig` file beside an existing vault. Send both files and give the recipient the signing public key through a trusted channel. When the `.sig` file is present, KyberVault requires that trusted public key and verifies the signature before publishing restored files. Opening an unsigned vault now requires an explicit acknowledgement that no signature is expected. If you expected a signature and the `.sig` file is missing, stop: a sender's signature cannot be inferred from the encrypted vault alone. Signatures establish who signed the ciphertext; they do not encrypt it.
 
 To restore, open one vault or drop it into the same window. KyberVault checks its header, asks for the required secrets, and suggests a new destination folder.
 
-The interface follows the system language on first launch. It uses French on a French-language system and English otherwise. Use the **Language / Langue** menu to choose French or English. KyberVault remembers that choice for future launches.
+The interface follows the system language on first launch. It uses French on a French-language system and English otherwise. Use the **Language / Langue** menu to choose French or English. KyberVault remembers that choice for future launches. Switching languages keeps the selected recovery key and vault-size rounding; decryption passphrases must be entered again.
 
 ## Formats
 

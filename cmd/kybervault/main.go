@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -18,17 +19,33 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/crdffrance/KyberVault/internal/l10n"
+	"github.com/crdffrance/KyberVault/internal/update"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
 
 var Version = "dev"
+var BuildNumber = "0"
 
 func main() {
 	version := flag.Bool("version", false, "show the version")
 	smokeTest := flag.Bool("smoke-test", false, "check that the desktop app starts")
+	applyUpdate := flag.Bool("apply-update", false, "apply a verified update")
+	updateDir := flag.String("update-dir", "", "staged update directory")
+	updateTarget := flag.String("update-target", "", "installed executable or application")
+	updatePlatform := flag.String("update-platform", "", "update package platform")
+	updateTag := flag.String("update-tag", "", "update release tag")
 	flag.Parse()
 	if *version {
 		fmt.Printf("KyberVault %s\n", Version)
+		return
+	}
+	if *applyUpdate {
+		build, _ := strconv.ParseUint(BuildNumber, 10, 64)
+		time.Sleep(2 * time.Second)
+		if err := update.Apply(*updateDir, *updateTarget, *updatePlatform, *updateTag, Version, build); err != nil {
+			fmt.Fprintln(os.Stderr, "KyberVault update failed:", err)
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -83,6 +100,7 @@ type desktop struct {
 	reveal        *widget.Button
 	job           *operation
 	closeAfterJob bool
+	updating      bool
 }
 
 type operation struct {
@@ -100,6 +118,9 @@ func newDesktop(w fyne.Window, prefs fyne.Preferences) *desktop {
 		language:    preferredLanguage(language, currentHostLanguage()),
 	}
 	d.buildWorkspace()
+	if !*smokeTest {
+		time.AfterFunc(5*time.Second, func() { fyne.Do(func() { d.checkUpdates(false) }) })
+	}
 	w.SetOnDropped(d.onDrop)
 	w.SetCloseIntercept(func() {
 		if d.job == nil {
@@ -155,7 +176,9 @@ func (d *desktop) mainMenu() *fyne.MainMenu {
 	keys := fyne.NewMenu(d.t("Clés", "Keys"),
 		fyne.NewMenuItem(d.t("Créer une clé post-quantique…", "Create a post-quantum key…"), d.showKeyDialog),
 		fyne.NewMenuItem(d.t("Créer une clé de signature…", "Create a signing key…"), d.showSigningKeyDialog))
-	return fyne.NewMainMenu(file, keys, d.languageMenu())
+	updates := fyne.NewMenu(d.t("Mises à jour", "Updates"),
+		fyne.NewMenuItem(d.t("Vérifier les mises à jour…", "Check for updates…"), func() { d.checkUpdates(true) }))
+	return fyne.NewMainMenu(file, keys, updates, d.languageMenu())
 }
 
 func (d *desktop) chooseFile() {
@@ -193,7 +216,7 @@ func (d *desktop) acceptSelection(paths []string) {
 }
 
 func (d *desktop) routeSelection(paths []string) error {
-	if d.job != nil {
+	if d.job != nil || d.updating {
 		return nil
 	}
 	incoming, err := resolveSelection(paths)
@@ -215,7 +238,7 @@ func (d *desktop) routeSelection(paths []string) error {
 }
 
 func (d *desktop) clearSelection() {
-	if d.job != nil {
+	if d.job != nil || d.updating {
 		return
 	}
 	d.encrypt.clearSources()
@@ -246,7 +269,7 @@ func (d *desktop) start(
 	onSuccess func(),
 	successMessage, folder string,
 ) {
-	if d.job != nil {
+	if d.job != nil || d.updating {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
