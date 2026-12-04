@@ -67,7 +67,7 @@ func TestDocumentationScreenshots(t *testing.T) {
 		app.Settings().SetTheme(vaultTheme{Theme: theme.DarkTheme()})
 		app.Preferences().SetString(languagePreference, string(language))
 		window := app.NewWindow("CRDF KyberVault")
-		window.Resize(fyne.NewSize(900, 760))
+		window.Resize(fyne.NewSize(900, 800))
 		d := newDesktop(window, app.Preferences())
 		window.Show()
 		captureDocumentationScreenshot(t, window, output, "home-"+string(language)+".png")
@@ -80,6 +80,11 @@ func TestDocumentationScreenshots(t *testing.T) {
 		d.encrypt.padding.SetChecked(true)
 		d.encrypt.setOutputPath(filepath.Join(vaultDirectory, vaultName))
 		captureDocumentationScreenshot(t, window, output, "encrypt-parano-"+string(language)+".png")
+		d.encrypt.ultra.SetChecked(true)
+		if path, err := d.encrypt.output.finalPath(); err != nil || filepath.Base(path) != vaultName+".ascon" {
+			t.Fatalf("Ultra Parano vault name = %q, %v", path, err)
+		}
+		captureDocumentationScreenshot(t, window, output, "encrypt-ultra-"+string(language)+".png")
 
 		d.clearSelection()
 		d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(file)})

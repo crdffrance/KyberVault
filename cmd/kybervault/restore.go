@@ -94,7 +94,7 @@ func newRestoreView(d *desktop) *restoreView {
 
 func (r *restoreView) useArchive(path string, mode vault.Mode) {
 	switch mode {
-	case vault.ModePassphrase, vault.ModeHybrid, vault.ModeParano:
+	case vault.ModePassphrase, vault.ModeHybrid, vault.ModeParano, vault.ModeUltraParano:
 	default:
 		r.desktop.showError(l10n.NewError("La protection de ce coffre n’est pas reconnue.", "The vault’s protection mode is unrecognized."))
 		return
@@ -141,7 +141,7 @@ func (r *restoreView) clearArchive() {
 
 func (r *restoreView) restoreFolderName(name string) string {
 	lower := strings.ToLower(name)
-	for _, suffix := range []string{".tar.age.pgp", ".tar.age", ".age.pgp", ".age", ".pgp"} {
+	for _, suffix := range []string{".tar.age.pgp.ascon", ".tar.age.pgp", ".tar.age", ".age.pgp.ascon", ".age.pgp", ".age", ".pgp"} {
 		if strings.HasSuffix(lower, suffix) {
 			name = name[:len(name)-len(suffix)]
 			break
@@ -222,8 +222,8 @@ func (r *restoreView) refresh() {
 	busy := r.desktop.job != nil
 	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyButton, r.keyPassphrase, r.signingButton, r.signingConfirm, r.unsignedConfirm, r.outputToggle)
 	r.output.setEnabled(!busy)
-	needsPassphrase := r.mode == vault.ModePassphrase || r.mode == vault.ModeParano
-	needsKey := r.mode == vault.ModeHybrid || r.mode == vault.ModeParano
+	needsPassphrase := r.mode == vault.ModePassphrase || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano
+	needsKey := r.mode == vault.ModeHybrid || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano
 	setVisible(r.selection, r.archive != "")
 	setVisible(r.passphraseBox, needsPassphrase)
 	setVisible(r.keyBox, needsKey)
@@ -279,10 +279,10 @@ func (r *restoreView) submitRestore() {
 	if r.signingPublic != "" {
 		req.SignaturePublicKey = r.signingPublic
 	}
-	if r.mode == vault.ModePassphrase || r.mode == vault.ModeParano {
+	if r.mode == vault.ModePassphrase || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano {
 		req.Passphrase = r.passphrase.Text
 	}
-	if r.mode == vault.ModeHybrid || r.mode == vault.ModeParano {
+	if r.mode == vault.ModeHybrid || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano {
 		req.IdentityFile = r.key
 		req.IdentityPassphrase = r.keyPassphrase.Text
 	}

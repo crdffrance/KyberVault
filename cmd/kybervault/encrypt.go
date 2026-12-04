@@ -34,6 +34,7 @@ type encryptView struct {
 	protection          *widget.Select
 	keyControls         *fyne.Container
 	parano              *widget.Check
+	ultra               *widget.Check
 	paranoPhrase        string
 	recipient           string
 	fingerprint         string
@@ -83,14 +84,25 @@ func newEncryptView(d *desktop) *encryptView {
 		}
 		if enabled {
 			e.setProtectionMode(vault.ModeParano)
-		} else {
+		} else if e.mode == vault.ModeParano {
+			e.setProtectionMode(vault.ModeHybrid)
+		}
+	})
+	e.ultra = widget.NewCheck(d.t("Mode Ultra Parano", "Ultra Parano mode"), func(enabled bool) {
+		if e.mode == vault.ModePassphrase || enabled == (e.mode == vault.ModeUltraParano) {
+			return
+		}
+		if enabled {
+			e.setProtectionMode(vault.ModeUltraParano)
+		} else if e.mode == vault.ModeUltraParano {
 			e.setProtectionMode(vault.ModeHybrid)
 		}
 	})
 	keyRow := container.NewBorder(nil, nil, nil, e.chooseKey, e.keyState)
 	recoveryRow := container.NewBorder(nil, nil, nil, e.chooseRecovery, e.recoveryState)
 	paranoRow := container.NewBorder(nil, nil, e.parano, nil, wrappingLabel(d.t("Ajoute une phrase secrète au coffre.", "Adds a passphrase to the vault.")))
-	e.keyControls = container.NewVBox(keyRow, recoveryRow, paranoRow)
+	ultraRow := container.NewBorder(nil, nil, e.ultra, nil, wrappingLabel(d.t("Trois familles de chiffrement en cascade.", "Three cipher families in a cascade.")))
+	e.keyControls = container.NewVBox(keyRow, recoveryRow, paranoRow, ultraRow)
 
 	e.output = newOutputPicker(d, d.t("Nom du coffre", "Vault name"), d.t("Coffre", "Vault"), e.refresh)
 	e.outputState = pathLabel("")
@@ -115,7 +127,7 @@ func (e *encryptView) setProtectionMode(mode vault.Mode) {
 	label := d.t("Clé post-quantique", "Post-quantum key")
 	if mode == vault.ModePassphrase {
 		label = d.t("Phrase secrète", "Passphrase")
-	} else if mode != vault.ModeParano {
+	} else if mode != vault.ModeParano && mode != vault.ModeUltraParano {
 		mode = vault.ModeHybrid
 	}
 	if e.mode != mode {
@@ -126,6 +138,7 @@ func (e *encryptView) setProtectionMode(mode vault.Mode) {
 		e.protection.SetSelected(label)
 	}
 	e.parano.SetChecked(mode == vault.ModeParano)
+	e.ultra.SetChecked(mode == vault.ModeUltraParano)
 	e.refresh()
 }
 
@@ -424,7 +437,7 @@ func (e *encryptView) refresh() {
 	setVisible(e.keyControls, keyMode)
 	setEnabled(!busy, e.protection, e.changeOutput)
 	setEnabled(!busy, e.padding)
-	setEnabled(!busy && keyMode, e.chooseKey, e.chooseRecovery, e.parano)
+	setEnabled(!busy && keyMode, e.chooseKey, e.chooseRecovery, e.parano, e.ultra)
 	setEnabled(!busy, e.removeButtons...)
 	if e.recipient == "" {
 		e.keyState.SetText(d.t("Aucune clé publique sélectionnée", "No public key selected"))
@@ -444,6 +457,8 @@ func (e *encryptView) refresh() {
 	suffix := ".tar.age"
 	if e.mode == vault.ModeParano {
 		suffix = ".tar.age.pgp"
+	} else if e.mode == vault.ModeUltraParano {
+		suffix = ".tar.age.pgp.ascon"
 	}
 	e.output.suffix.SetText(suffix)
 	path, outputErr := e.output.finalPath()
@@ -490,7 +505,7 @@ func (e *encryptView) submitEncrypt() {
 	if e.recoveryRecipient != "" {
 		req.Recipients = []string{e.recoveryRecipient}
 	}
-	if e.mode == vault.ModeParano {
+	if e.mode == vault.ModeParano || e.mode == vault.ModeUltraParano {
 		e.confirmParano(req)
 		return
 	}
@@ -596,7 +611,7 @@ func (e *encryptView) confirmParano(req vault.EncryptRequest) {
 		saved,
 		container.NewHBox(start),
 	)
-	popup := dialog.NewCustom(d.t("Sauvegarder la phrase Parano", "Save the Parano passphrase"), d.t("Fermer", "Close"), box, d.window)
+	popup := dialog.NewCustom(d.t("Sauvegarder la phrase du coffre", "Save the vault passphrase"), d.t("Fermer", "Close"), box, d.window)
 	popup.SetOnClosed(func() {
 		secret = ""
 		phrase.OnChanged = nil

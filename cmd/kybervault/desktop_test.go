@@ -169,6 +169,16 @@ func TestWorkspaceRoutesFilesAndCoffres(t *testing.T) {
 	if e.mode != vault.ModeHybrid || e.output.suffix.Text != ".tar.age" {
 		t.Fatal("unchecking Parano should return to post-quantum encryption")
 	}
+	e.ultra.SetChecked(true)
+	if got, err := e.output.finalPath(); err != nil || e.mode != vault.ModeUltraParano || e.parano.Checked ||
+		got != filepath.Join(location, "Projet.tar.age.pgp.ascon") {
+		t.Fatalf("Ultra Parano should select its own cascade and suffix, got %q: %v", got, err)
+	}
+	e.parano.SetChecked(true)
+	if e.mode != vault.ModeParano || e.ultra.Checked || e.output.suffix.Text != ".tar.age.pgp" {
+		t.Fatal("selecting Parano should turn off Ultra Parano")
+	}
+	e.parano.SetChecked(false)
 
 	archive := filepath.Join(location, "coffre.tar.age.pgp")
 	err = vault.Encrypt(context.Background(), vault.EncryptRequest{

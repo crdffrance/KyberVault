@@ -20,7 +20,7 @@ func TestPassphraseEncryptionRequiresAnExactNonblankConfirmation(t *testing.T) {
 
 	e.setProtectionMode(vault.ModeParano)
 	e.setProtectionMode(vault.ModePassphrase)
-	if e.mode != vault.ModePassphrase || e.keyControls.Visible() || e.parano.Checked ||
+	if e.mode != vault.ModePassphrase || e.keyControls.Visible() || e.parano.Checked || e.ultra.Checked ||
 		e.submit.Disabled() || e.output.suffix.Text != ".tar.age" {
 		t.Fatal("passphrase encryption should be available without any public key or Parano controls")
 	}

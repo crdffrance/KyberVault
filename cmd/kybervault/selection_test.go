@@ -35,6 +35,7 @@ func TestResolveSelectionRecognizesArchiveModes(t *testing.T) {
 		{"renomme.age", vault.ModeHybrid},
 		{"sans-extension", vault.ModeHybrid},
 		{"double.TaR.Age.PgP", vault.ModeParano},
+		{"ultra.TaR.Age.PgP.AsCoN", vault.ModeUltraParano},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -61,7 +62,7 @@ func TestResolveSelectionRecognizesArchiveModes(t *testing.T) {
 				t.Fatal(err)
 			}
 			suffix := ".tar.age.pgp"
-			if tt.mode == vault.ModeParano {
+			if tt.mode == vault.ModeParano || tt.mode == vault.ModeUltraParano {
 				suffix = ".age"
 			}
 			wrongExtension := writeSelectionFile(t, filepath.Join(t.TempDir(), "mal-renomme"+suffix), data)

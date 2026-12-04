@@ -103,7 +103,7 @@ func encryptionRecipients(req EncryptRequest) ([]age.Recipient, error) {
 			return nil, err
 		}
 		return []age.Recipient{recipient}, nil
-	case ModeParano:
+	case ModeParano, ModeUltraParano:
 		if req.Passphrase == "" {
 			return nil, l10n.NewError("générez la phrase du coffre Parano", "generate the Parano vault passphrase")
 		}

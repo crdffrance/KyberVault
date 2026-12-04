@@ -42,7 +42,7 @@ func TestRoundTripMixedSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano} {
+	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano, ModeUltraParano} {
 		t.Run(string(mode), func(t *testing.T) {
 			// A misleading extension must not influence mode recognition.
 			archive := filepath.Join(dir, string(mode)+".bin")
@@ -79,7 +79,7 @@ func TestRoundTripMixedSelection(t *testing.T) {
 			checkAbsent(t, filepath.Join(destination, "été.bin"))
 			checkContents(t, image, large)
 
-			if mode == ModeParano {
+			if mode == ModeParano || mode == ModeUltraParano {
 				restore.Destination = filepath.Join(dir, "missing-key")
 				restore.IdentityFile = ""
 				if err := Decrypt(ctx, restore, nil); err == nil {
@@ -147,7 +147,7 @@ func TestCorruptOrTruncatedVaultNeverPublishesFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano} {
+	for _, mode := range []Mode{ModePassphrase, ModeHybrid, ModeParano, ModeUltraParano} {
 		t.Run(string(mode), func(t *testing.T) {
 			archive := filepath.Join(dir, string(mode)+".tar.age")
 			if err := Encrypt(ctx, EncryptRequest{
