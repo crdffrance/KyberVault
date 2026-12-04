@@ -29,24 +29,30 @@ func TestResolveSelectionRecognizesArchiveModes(t *testing.T) {
 	cases := []struct {
 		name string
 		mode vault.Mode
+		key  bool
 	}{
-		{"ancien.AGE", vault.ModePassphrase},
-		{"coffre.TAR.AGE", vault.ModeHybrid},
-		{"renomme.age", vault.ModeHybrid},
-		{"sans-extension", vault.ModeHybrid},
-		{"double.TaR.Age.PgP", vault.ModeParano},
-		{"ultra.TaR.Age.PgP.AsCoN", vault.ModeUltraParano},
+		{"ancien.AGE", vault.ModePassphrase, false},
+		{"coffre.TAR.AGE", vault.ModeHybrid, true},
+		{"renomme.age", vault.ModeHybrid, true},
+		{"sans-extension", vault.ModeHybrid, true},
+		{"double.TaR.Age.PgP", vault.ModeParano, true},
+		{"phrase.TaR.Age.PgP", vault.ModeParano, false},
+		{"ultra.TaR.Age.PgP.AsCoN", vault.ModeUltraParano, true},
+		{"phrase-ultra.TaR.Age.PgP.AsCoN", vault.ModeUltraParano, false},
 	}
 	for _, tt := range cases {
 		t.Run(tt.name, func(t *testing.T) {
 			archive := filepath.Join(root, tt.name)
-			if err := vault.Encrypt(t.Context(), vault.EncryptRequest{
+			req := vault.EncryptRequest{
 				Sources:     []string{source},
 				Destination: archive,
 				Mode:        tt.mode,
 				Passphrase:  "phrase de test",
-				Recipient:   identity.Recipient().String(),
-			}, nil); err != nil {
+			}
+			if tt.key {
+				req.Recipient = identity.Recipient().String()
+			}
+			if err := vault.Encrypt(t.Context(), req, nil); err != nil {
 				t.Fatal(err)
 			}
 			selection, err := resolveSelection([]string{archive})
