@@ -6,16 +6,16 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-For the features documented below, download [main-b87bb71](https://github.com/crdffrance/KyberVault/releases/tag/main-b87bb71c07f8efb2f10dda7c7989916398054a77) or a newer `main-<commit SHA>` development prerelease from [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+For all features documented below, download the newest `main-<commit SHA>` development prerelease from [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-The first numbered alpha, [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1), remains available for testing but predates the latest naming, archive-permission, automated-test, and updater improvements. A numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
+The latest numbered alpha, [v0.1.1-alpha.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.2), includes the earlier archive and updater improvements but predates passphrase cascades. A numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
 
-| System | Historical `v0.1.1-alpha.1` asset |
+| System | `v0.1.1-alpha.2` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-alpha.1-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.1-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.1-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.1-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-alpha.2-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.2-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.2-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.2-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
@@ -43,9 +43,9 @@ These captures are rendered from the current `main` interface with sample files 
 
 ![CRDF KyberVault showing the Ultra Parano option and the automatic archive destination](docs/screenshots/encrypt-ultra-en.png)
 
-**A single file keeps its name in the suggested vault path; passphrase mode needs no public key.**
+**A single file keeps its name in the suggested vault path; passphrase mode offers both cascades without a public key.**
 
-![CRDF KyberVault showing passphrase protection and the suggested Annual report.pdf.tar.age vault name](docs/screenshots/encrypt-passphrase-en.png)
+![CRDF KyberVault showing passphrase protection, Parano and Ultra Parano options, and the suggested Annual report.pdf.tar.age vault name](docs/screenshots/encrypt-passphrase-en.png)
 
 **Decryption appears automatically when an encrypted archive is selected, including its signature check.**
 

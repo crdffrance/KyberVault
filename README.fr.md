@@ -6,16 +6,16 @@ CRDF KyberVault chiffre des fichiers et des dossiers localement. La première ve
 
 ## Télécharger
 
-Pour les fonctions décrites ci-dessous, téléchargez [main-b87bb71](https://github.com/crdffrance/KyberVault/releases/tag/main-b87bb71c07f8efb2f10dda7c7989916398054a77) ou une préversion de développement `main-<SHA du commit>` plus récente depuis [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie une préversion avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
+Pour disposer de toutes les fonctions décrites ci-dessous, téléchargez la préversion de développement `main-<SHA du commit>` la plus récente depuis [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie une préversion avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
 
-La première alpha numérotée, [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1), reste disponible pour les essais, mais précède les dernières améliorations de nommage, de conservation des droits d’exécution, de tests automatiques et de mise à jour. Une alpha numérotée ne passe pas automatiquement sur le canal de développement `main`. Les tags protégés `vX.Y.Z-alpha.N` et `vX.Y.Z` publient respectivement les versions alpha et stables.
+La dernière alpha numérotée, [v0.1.1-alpha.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.2), comprend les améliorations précédentes de l’archive et des mises à jour, mais précède les cascades avec phrase seule. Une alpha numérotée ne passe pas automatiquement sur le canal de développement `main`. Les tags protégés `vX.Y.Z-alpha.N` et `vX.Y.Z` publient respectivement les versions alpha et stables.
 
-| Système | Fichier historique `v0.1.1-alpha.1` |
+| Système | Fichier `v0.1.1-alpha.2` |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-alpha.1-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.1-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.1-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.1-linux-amd64.deb` ou `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-alpha.2-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.2-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.2-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.2-linux-amd64.deb` ou `.tar.gz` |
 
 Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
 
@@ -43,9 +43,9 @@ Ces captures représentent l’interface actuelle de `main` avec des fichiers et
 
 ![CRDF KyberVault affiche l’option Ultra Parano et la destination de l’archive automatique](docs/screenshots/encrypt-ultra-fr.png)
 
-**Un fichier seul donne son nom au coffre proposé ; le mode phrase secrète ne demande pas de clé publique.**
+**Un fichier seul donne son nom au coffre proposé ; la phrase secrète donne accès aux deux cascades sans clé publique.**
 
-![CRDF KyberVault affiche la protection par phrase et le nom de coffre proposé Rapport annuel.pdf.tar.age](docs/screenshots/encrypt-passphrase-fr.png)
+![CRDF KyberVault affiche la protection par phrase, les options Parano et Ultra Parano et le nom de coffre proposé Rapport annuel.pdf.tar.age](docs/screenshots/encrypt-passphrase-fr.png)
 
 **Le déchiffrement apparaît automatiquement quand un coffre est sélectionné, avec le contrôle de signature.**
 
