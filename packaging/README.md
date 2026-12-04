@@ -4,7 +4,7 @@
 
 ## Distribution and verification
 
-Successful pushes to `main` publish immutable prereleases tagged `main-<commit SHA>`. A protected `vX.Y.Z` tag on `main` publishes a numbered release. Both workflows build natively on Windows 11 x64, macOS 15 Intel and Apple Silicon, and Ubuntu 24.04 x64. They publish an `.exe`, two macOS `.app` bundles in `.tar.gz` archives, a `.deb`, a portable Linux `.tar.gz`, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub build attestations.
+Successful pushes to `main` publish immutable development prereleases tagged `main-<commit SHA>`. Protected `vX.Y.Z-alpha.N` tags on `main` publish numbered alpha prereleases; protected `vX.Y.Z` tags publish stable releases. Both workflows build natively on Windows 11 x64, macOS 15 Intel and Apple Silicon, and Ubuntu 24.04 x64. They publish an `.exe`, two macOS `.app` bundles in `.tar.gz` archives, a `.deb`, a portable Linux `.tar.gz`, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub build attestations.
 
 **The Windows executable has no Authenticode signature. The macOS application has a complete ad-hoc bundle signature, but no Apple Developer ID signature or notarization.** An ad-hoc signature checks the bundle's internal integrity; it does not identify a publisher or make Gatekeeper trust the app. A GitHub attestation establishes build provenance, not operating-system trust. These limitations apply to numbered releases as well as `main` prereleases.
 
@@ -29,7 +29,7 @@ gh secret set UPDATE_SIGNING_SEED < .secrets/update-signing-seed.b64
 
 The publishing workflows continue to publish packages if this secret is absent, but omit update metadata; those releases cannot be installed automatically. A wrong signing key fails the publishing job before the release is created. Do not commit the private key or paste it into a workflow or issue. If it is lost, the pinned public key must be changed in a new application build; older installations cannot trust the replacement key automatically. For a key compromise, stop publishing signed updates and distribute a new trusted build out of band.
 
-Development and numbered releases are separate update channels. The app checks at startup and through **Updates → Check for updates**, and installs only after confirmation. A user-writable installation is needed for Windows and the portable Linux archive; Debian installation requires `pkexec` and system permission. On macOS, the app must run from a writable `KyberVault.app` bundle. Gatekeeper can still block an ad-hoc signed, unnotarized update.
+Development and numbered releases are separate update channels. Alpha installations accept newer alpha or stable releases; stable installations accept only newer stable releases. The app checks at startup and through **Updates → Check for updates**, and installs only after confirmation. A user-writable installation is needed for Windows and the portable Linux archive; Debian installation requires `pkexec` and system permission. On macOS, the app must run from a writable `KyberVault.app` bundle. Gatekeeper can still block an ad-hoc signed, unnotarized update.
 
 ## Opening on macOS
 
@@ -48,7 +48,7 @@ An invalid signature indicates a damaged or altered bundle; do not override the 
 Install Go 1.27.4 and the [Fyne platform prerequisites](https://docs.fyne.io/started/quick/). On a native build host:
 
 ```sh
-bash packaging/build.sh v0.1.0
+bash packaging/build.sh v0.1.1-alpha.1
 ```
 
 The output is in `dist/`. The macOS script signs the completed `.app` ad hoc and runs `codesign --verify --deep --strict`; it does not submit anything to Apple. The CI checks the package on every pull request. The dependency review check blocks PRs that introduce known vulnerabilities of moderate severity or higher, and the Linux job runs `govulncheck` and the race detector. A weekly workflow fuzzes archive paths and OpenPGP headers.

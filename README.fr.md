@@ -6,20 +6,20 @@ CRDF KyberVault chiffre des fichiers et des dossiers localement. La première ve
 
 ## Télécharger
 
-Ouvrez [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) et choisissez un paquet dans **Assets**. Chaque push sur `main` dont les tests réussissent y publie une préversion avec les builds Windows, macOS et Linux, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub. Les tags protégés `vX.Y.Z` publient des versions numérotées avec les mêmes fichiers de vérification. Les paquets se téléchargent directement depuis Releases, sans passer par les artefacts Actions.
+La première alpha numérotée est [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1). Elle est destinée aux essais : conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Choisissez un paquet dans **Assets** sur [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Chaque push sur `main` dont les tests réussissent y publie aussi une préversion de développement. Chaque release contient les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub. Les tags protégés `vX.Y.Z-alpha.N` et `vX.Y.Z` publient respectivement les versions alpha et stables.
 
-| Système | Fichier de la release |
+| Système | Fichier `v0.1.1-alpha.1` |
 |---|---|
-| Windows 11 x64 | `KyberVault-main-<SHA du commit>-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-main-<SHA du commit>-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-main-<SHA du commit>-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-main-<SHA du commit>-linux-amd64.deb` ou `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-alpha.1-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.1-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.1-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.1-linux-amd64.deb` ou `.tar.gz` |
 
 Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
 
 ## Mises à jour automatiques
 
-CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente du même canal : les préversions `main` restent sur `main`, et les versions numérotées restent sur les versions numérotées. Le menu **Mises à jour → Vérifier les mises à jour** permet aussi un contrôle manuel. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
+CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente de son canal : les préversions `main` restent sur `main`, les versions alpha passent à une alpha plus récente ou à une version stable plus récente, et les versions stables restent sur les versions stables. Le menu **Mises à jour → Vérifier les mises à jour** permet aussi un contrôle manuel. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
 
 Windows remplace le `.exe` autonome ; macOS remplace `KyberVault.app` après contrôle de la signature du bundle ; Linux met à jour le binaire portable ou passe par `pkexec`/`dpkg` pour un `.deb`. Le dossier d'installation doit être modifiable, ou le système doit autoriser le gestionnaire de paquets. Cette signature de mise à jour est distincte des signatures Apple Developer ID et Windows Authenticode : des alertes du système peuvent subsister. [Configuration de la clé et limites](packaging/README.fr.md#signature-des-mises-à-jour-automatiques)
 

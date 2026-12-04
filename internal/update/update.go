@@ -41,6 +41,7 @@ const publicKeyBase64 = "VaSfriKlk/KS4ZJ2SyMZkcTRIhgCKI4w9oR/Vv+hLLMxG3Hq6xkPw0/
 var (
 	mainTag   = regexp.MustCompile(`^main-[0-9a-f]{40}$`)
 	stableTag = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+	alphaTag  = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)$`)
 	sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
@@ -59,8 +60,13 @@ type Manifest struct {
 }
 
 func (m Manifest) Validate() error {
-	if m.Format != 1 || (!mainTag.MatchString(m.Tag) && !stableTag.MatchString(m.Tag)) || m.Generation == 0 || len(m.Assets) != 5 {
+	if m.Format != 1 || channel(m.Tag) == "" || m.Generation == 0 || len(m.Assets) != 5 {
 		return errors.New("invalid update manifest")
+	}
+	if channel(m.Tag) != "main" {
+		if _, err := parseReleaseVersion(m.Tag); err != nil {
+			return errors.New("invalid update version")
+		}
 	}
 	want := map[string]string{
 		"windows-amd64":   "KyberVault-" + m.Tag + "-windows-amd64.exe",
@@ -134,45 +140,77 @@ func channel(version string) string {
 	if mainTag.MatchString(version) {
 		return "main"
 	}
+	if alphaTag.MatchString(version) {
+		return "alpha"
+	}
 	if stableTag.MatchString(version) {
 		return "stable"
 	}
 	return ""
 }
 
-func semver(tag string) ([3]uint64, error) {
-	var result [3]uint64
-	if !stableTag.MatchString(tag) {
+type releaseVersion struct {
+	parts   [3]uint64
+	alpha   uint64
+	isAlpha bool
+}
+
+func parseReleaseVersion(tag string) (releaseVersion, error) {
+	var result releaseVersion
+	if channel(tag) != "alpha" && channel(tag) != "stable" {
 		return result, errors.New("invalid version")
 	}
-	for i, part := range strings.Split(strings.TrimPrefix(tag, "v"), ".") {
+	name := strings.TrimPrefix(tag, "v")
+	if core, sequence, ok := strings.Cut(name, "-alpha."); ok {
+		name = core
+		result.isAlpha = true
+		var err error
+		result.alpha, err = strconv.ParseUint(sequence, 10, 64)
+		if err != nil {
+			return releaseVersion{}, err
+		}
+	}
+	for i, part := range strings.Split(name, ".") {
 		value, err := strconv.ParseUint(part, 10, 64)
 		if err != nil {
-			return result, err
+			return releaseVersion{}, err
 		}
-		result[i] = value
+		result.parts[i] = value
 	}
 	return result, nil
+}
+
+func laterRelease(candidate, current string) bool {
+	next, e1 := parseReleaseVersion(candidate)
+	old, e2 := parseReleaseVersion(current)
+	if e1 != nil || e2 != nil {
+		return false
+	}
+	for i := range old.parts {
+		if next.parts[i] != old.parts[i] {
+			return next.parts[i] > old.parts[i]
+		}
+	}
+	if next.isAlpha != old.isAlpha {
+		return !next.isAlpha
+	}
+	return next.isAlpha && next.alpha > old.alpha
 }
 
 func newer(current string, build uint64, candidate Manifest) bool {
 	switch channel(current) {
 	case "main":
 		return mainTag.MatchString(candidate.Tag) && candidate.Generation > build
+	case "alpha":
+		if channel(candidate.Tag) != "alpha" && channel(candidate.Tag) != "stable" {
+			return false
+		}
+		return laterRelease(candidate.Tag, current)
 	case "stable":
 		if !stableTag.MatchString(candidate.Tag) {
 			return false
 		}
-		old, e1 := semver(current)
-		next, e2 := semver(candidate.Tag)
-		if e1 != nil || e2 != nil {
-			return false
-		}
-		for i := range old {
-			if next[i] != old[i] {
-				return next[i] > old[i]
-			}
-		}
+		return laterRelease(candidate.Tag, current)
 	}
 	return false
 }
@@ -242,14 +280,30 @@ func assetURL(tag, name string) string {
 	return RepositoryURL + "/releases/download/" + url.PathEscape(tag) + "/" + url.PathEscape(name)
 }
 
+func releaseMatchesChannel(installed string, r release) bool {
+	if r.Draft {
+		return false
+	}
+	switch installed {
+	case "main":
+		return r.Prerelease && channel(r.Tag) == "main"
+	case "alpha":
+		return (r.Prerelease && channel(r.Tag) == "alpha") || (!r.Prerelease && channel(r.Tag) == "stable")
+	case "stable":
+		return !r.Prerelease && channel(r.Tag) == "stable"
+	}
+	return false
+}
+
 // Check discovers the newest cryptographically authenticated release in the installed channel.
 func Check(ctx context.Context, version string, build uint64, platform string) (*Candidate, error) {
-	if channel(version) == "" {
+	installedChannel := channel(version)
+	if installedChannel == "" {
 		return nil, nil
 	}
 	c := client()
 	endpoint := apiURL
-	if channel(version) == "stable" {
+	if installedChannel == "stable" {
 		endpoint = stableAPIURL
 	}
 	data, err := get(ctx, c, endpoint, 128<<10)
@@ -260,7 +314,7 @@ func Check(ctx context.Context, version string, build uint64, platform string) (
 		return nil, errors.New("release list exceeds its size limit")
 	}
 	var releases []release
-	if channel(version) == "stable" {
+	if installedChannel == "stable" {
 		var latest release
 		if err := json.Unmarshal(data, &latest); err != nil {
 			return nil, err
@@ -271,7 +325,7 @@ func Check(ctx context.Context, version string, build uint64, platform string) (
 	}
 	var best *Candidate
 	for _, r := range releases {
-		if r.Draft || r.Prerelease != (channel(version) == "main") || channel(r.Tag) != channel(version) {
+		if !releaseMatchesChannel(installedChannel, r) {
 			continue
 		}
 		hasManifest, hasSignature := false, false
@@ -298,7 +352,8 @@ func Check(ctx context.Context, version string, build uint64, platform string) (
 		if err != nil {
 			continue
 		}
-		if best == nil || newer(best.Manifest.Tag, best.Manifest.Generation, m) {
+		if best == nil || (installedChannel == "main" && m.Generation > best.Manifest.Generation) ||
+			(installedChannel != "main" && laterRelease(m.Tag, best.Manifest.Tag)) {
 			best = &Candidate{Manifest: m, Raw: raw, Signature: sig, Asset: a}
 		}
 	}

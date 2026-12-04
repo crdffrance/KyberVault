@@ -4,7 +4,7 @@
 
 ## Distribution et vérification
 
-Chaque push réussi sur `main` publie une préversion immuable `main-<SHA du commit>`. Un tag protégé `vX.Y.Z` sur `main` publie une version numérotée. Les deux chaînes compilent nativement pour Windows 11 x64, macOS 15 Intel et Apple Silicon, ainsi qu'Ubuntu 24.04 x64. Elles publient un `.exe`, deux bundles macOS `.app` dans des archives `.tar.gz`, un `.deb`, une archive Linux portable, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations GitHub.
+Chaque push réussi sur `main` publie une préversion de développement immuable `main-<SHA du commit>`. Les tags protégés `vX.Y.Z-alpha.N` sur `main` publient des alphas numérotées ; les tags protégés `vX.Y.Z` publient des versions stables. Les deux chaînes compilent nativement pour Windows 11 x64, macOS 15 Intel et Apple Silicon, ainsi qu'Ubuntu 24.04 x64. Elles publient un `.exe`, deux bundles macOS `.app` dans des archives `.tar.gz`, un `.deb`, une archive Linux portable, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations GitHub.
 
 **L'exécutable Windows ne porte pas de signature Authenticode. L'application macOS possède une signature ad hoc complète du bundle, mais aucun certificat Apple Developer ID ni notarisation.** La signature ad hoc vérifie l'intégrité interne du bundle ; elle n'identifie aucun éditeur et ne rend pas l'application fiable pour Gatekeeper. L'attestation GitHub établit la provenance du build, sans constituer une approbation par le système d'exploitation. Ces limites valent aussi pour les versions numérotées.
 
@@ -29,7 +29,7 @@ gh secret set UPDATE_SIGNING_SEED < .secrets/update-signing-seed.b64
 
 Sans ce secret, les workflows continuent à publier les paquets mais omettent les métadonnées de mise à jour ; ces Releases ne peuvent pas être installées automatiquement. Une mauvaise clé fait échouer la publication avant la création de la Release. Ne commitez pas la clé privée et ne la collez pas dans un workflow ou une issue. En cas de perte, la clé publique intégrée doit être changée dans un nouveau build ; les anciennes installations ne peuvent pas faire confiance automatiquement à la nouvelle clé. En cas de compromission, arrêtez les mises à jour signées et diffusez un nouveau build fiable par un autre canal.
 
-Les préversions de développement et les versions numérotées sont deux canaux distincts. L'application cherche les mises à jour au démarrage ou depuis **Mises à jour → Vérifier les mises à jour**, puis demande l'accord avant installation. Sous Windows et pour l'archive Linux portable, le dossier d'installation doit être modifiable ; le `.deb` demande `pkexec` et une autorisation du système. Sous macOS, l'application doit se trouver dans un bundle `KyberVault.app` modifiable. Gatekeeper peut encore bloquer une mise à jour non notarisée et signée de manière ad hoc.
+Les préversions de développement et les versions numérotées sont deux canaux distincts. Une installation alpha accepte les alphas plus récentes et les versions stables plus récentes ; une installation stable n'accepte que les versions stables plus récentes. L'application cherche les mises à jour au démarrage ou depuis **Mises à jour → Vérifier les mises à jour**, puis demande l'accord avant installation. Sous Windows et pour l'archive Linux portable, le dossier d'installation doit être modifiable ; le `.deb` demande `pkexec` et une autorisation du système. Sous macOS, l'application doit se trouver dans un bundle `KyberVault.app` modifiable. Gatekeeper peut encore bloquer une mise à jour non notarisée et signée de manière ad hoc.
 
 ## Ouverture sous macOS
 
@@ -48,7 +48,7 @@ Une signature invalide indique un bundle endommagé ou modifié : ne contournez 
 Installez Go 1.27.4 et les [prérequis Fyne de votre plateforme](https://docs.fyne.io/started/quick/). Sur un hôte natif :
 
 ```sh
-bash packaging/build.sh v0.1.0
+bash packaging/build.sh v0.1.1-alpha.1
 ```
 
 Le résultat est dans `dist/`. Sous macOS, le script signe le `.app` complet de manière ad hoc puis exécute `codesign --verify --deep --strict` ; il ne soumet rien à Apple. La CI vérifie les paquets sur chaque PR. La revue des dépendances bloque les PR qui introduisent des vulnérabilités connues de gravité modérée ou supérieure. Le job Linux exécute aussi `govulncheck` et le détecteur de concurrence. Une tâche hebdomadaire teste par fuzzing les chemins d'archive et les en-têtes OpenPGP.

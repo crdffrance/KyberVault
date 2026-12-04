@@ -8,7 +8,7 @@ on:
   workflow_call:
     inputs:
       version:
-        description: Stable version tag used to label packages.
+        description: Version tag used to label packages.
         required: true
         type: string
 
