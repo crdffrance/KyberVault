@@ -57,7 +57,7 @@ func TestDocumentationScreenshots(t *testing.T) {
 		app.Settings().SetTheme(vaultTheme{Theme: theme.DarkTheme()})
 		app.Preferences().SetString(languagePreference, string(language))
 		window := app.NewWindow("CRDF KyberVault")
-		window.Resize(fyne.NewSize(900, 690))
+		window.Resize(fyne.NewSize(900, 760))
 		d := newDesktop(window, app.Preferences())
 		window.Show()
 		captureDocumentationScreenshot(t, window, output, "home-"+string(language)+".png")

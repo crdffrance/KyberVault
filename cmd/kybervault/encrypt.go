@@ -96,7 +96,11 @@ func newEncryptView(d *desktop) *encryptView {
 	e.outputState = pathLabel("")
 	e.changeOutput = widget.NewButton(d.t("Modifier", "Edit"), e.showDestinationDialog)
 	outputRow := container.NewBorder(nil, nil, nil, e.changeOutput, e.outputState)
-	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, e.padding, widget.NewSeparator(), outputRow)))
+	archiveNote := wrappingLabel(d.t(
+		"Archive automatique : fichiers, dossiers et binaires sont réunis dans un seul coffre.",
+		"Automatic archive: files, folders and binaries are combined in one vault.",
+	))
+	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, e.padding, archiveNote, widget.NewSeparator(), outputRow)))
 
 	e.submit = widget.NewButton(d.t("Chiffrer", "Encrypt"), e.submitEncrypt)
 	e.submit.Importance = widget.HighImportance
@@ -152,6 +156,7 @@ func (e *encryptView) clearSources() {
 	e.sources = nil
 	e.directories = nil
 	e.paranoPhrase = ""
+	e.outputCustomized = false
 	e.refreshSources()
 	e.refresh()
 }
@@ -162,6 +167,16 @@ func (e *encryptView) refreshSources() {
 	e.removeButtons = nil
 	setVisible(e.selection, len(e.sources) != 0)
 	if !e.outputCustomized {
+		name := d.t("Coffre", "Vault")
+		if len(e.sources) == 1 {
+			name = filepath.Base(e.sources[0])
+		} else if len(e.sources) > 1 {
+			name = "Archive"
+		}
+		if _, err := validOutputName(name, ""); err != nil {
+			name = d.t("Coffre", "Vault")
+		}
+		e.output.name.SetText(name)
 		e.output.directory = ""
 		e.output.location.SetText(d.t("Aucun dossier choisi", "No folder selected"))
 		if len(e.sources) != 0 {

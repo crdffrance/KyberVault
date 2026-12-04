@@ -41,7 +41,9 @@ These captures are rendered from the current interface with sample files and a s
 
 ## Use KyberVault
 
-Drop files and folders into the window or select them with the file pickers. CRDF KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. A batch can contain both files and folders. The vault preserves the directory structure and empty folders.
+Drop files and folders into the window or select them with the file pickers. CRDF KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. Files, folders, and binary executables are automatically combined into one encrypted archive; the vault preserves the directory structure and empty folders. On Unix systems, restored executables retain an owner-only execute permission. Symlinks and special files are not included.
+
+With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, or `report.pdf.tar.age.pgp` in Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header and in **Help → About KyberVault**.
 
 During encryption and decryption, the status area shows processed data, progress, transfer speed and an estimated time left for the data phase. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
 

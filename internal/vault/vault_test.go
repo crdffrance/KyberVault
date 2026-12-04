@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -25,6 +26,11 @@ func TestRoundTripMixedSelection(t *testing.T) {
 	large := bytes.Repeat([]byte{0, 5, 147, 255}, 260_000)
 	image := filepath.Join(source, "été.bin")
 	putFile(t, image, large)
+	if runtime.GOOS != "windows" {
+		if err := os.Chmod(image, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
 	note := filepath.Join(dir, "note.txt")
 	putFile(t, note, []byte("KyberVault"))
 
@@ -60,6 +66,12 @@ func TestRoundTripMixedSelection(t *testing.T) {
 				t.Fatal(err)
 			}
 			checkContents(t, filepath.Join(destination, "Images", "été.bin"), large)
+			if runtime.GOOS != "windows" {
+				info, err := os.Stat(filepath.Join(destination, "Images", "été.bin"))
+				if err != nil || info.Mode().Perm() != 0o700 {
+					t.Fatalf("executable binary permission was not restored: %v, %v", info, err)
+				}
+			}
 			checkContents(t, filepath.Join(destination, "note.txt"), []byte("KyberVault"))
 			if info, err := os.Stat(filepath.Join(destination, "Images", "Vide")); err != nil || !info.IsDir() {
 				t.Fatalf("empty folder was not restored: %v", err)

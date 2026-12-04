@@ -41,7 +41,9 @@ Ces captures représentent l’interface actuelle avec des fichiers et une clé 
 
 ## Utilisation
 
-Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. CRDF KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Un lot peut contenir des fichiers et des dossiers. Le coffre préserve l’arborescence et les dossiers vides.
+Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. CRDF KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Les fichiers, dossiers et exécutables binaires sont automatiquement réunis dans un seul coffre chiffré, qui préserve l’arborescence et les dossiers vides. Sur les systèmes Unix, les exécutables restaurés conservent le droit d’exécution du propriétaire. Les liens symboliques et fichiers spéciaux ne sont pas inclus.
+
+Avec un seul élément sélectionné, le nom proposé reprend celui du fichier ou du dossier : `rapport.pdf` devient `rapport.pdf.tar.age`, ou `rapport.pdf.tar.age.pgp` en mode Parano. Pour plusieurs éléments, le nom proposé est `Archive`. La destination reste modifiable avant chiffrement. La version actuelle apparaît dans l’en-tête et dans **Aide → À propos de KyberVault**.
 
 Pendant le chiffrement et le déchiffrement, la zone d'état affiche les données traitées, la progression, le débit et une estimation du temps restant pour la phase de données. Le contrôle final de l'intégrité est affiché séparément, car sa durée ne peut pas être déduite du nombre d'octets.
 
