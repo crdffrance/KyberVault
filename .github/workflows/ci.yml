@@ -188,14 +188,16 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      - name: Preflight the alpha Debian package
-        if: runner.os == 'Linux' && github.event_name == 'pull_request'
+      - name: Preflight native alpha packaging
+        if: github.event_name == 'pull_request'
         shell: bash
         run: |
           bash packaging/build.sh v0.1.1-alpha.1
-          package_version=$(dpkg-deb -f dist/KyberVault-v0.1.1-alpha.1-linux-amd64.deb Version)
-          test "$package_version" = 0.1.1~alpha1
-          dpkg --compare-versions "$package_version" lt 0.1.1
+          if [[ $RUNNER_OS == Linux ]]; then
+            package_version=$(dpkg-deb -f dist/KyberVault-v0.1.1-alpha.1-linux-amd64.deb Version)
+            test "$package_version" = 0.1.1~alpha1
+            dpkg --compare-versions "$package_version" lt 0.1.1
+          fi
 
   publish-main:
     name: Attest and publish main prerelease
