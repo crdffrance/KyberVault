@@ -3,9 +3,9 @@ Version: @VERSION@
 Section: utils
 Priority: optional
 Architecture: amd64
-Maintainer: KyberVault contributors
+Maintainer: CRDF Labs <crdffrance@users.noreply.github.com>
 Depends: libc6 (>= 2.39), libgl1, libx11-6, libxcursor1, libxext6, libxi6, libxinerama1, libxrandr2, libxxf86vm1, libxkbcommon0
-Homepage: https://github.com/crdffrance/KyberVault
-Description: Offline desktop file and folder encryption
- KyberVault protects files and folders with a passphrase or a hybrid
+Homepage: https://www.crdf.fr/
+Description: CRDF KyberVault desktop file and folder encryption
+ CRDF KyberVault protects files and folders with a passphrase or a hybrid
  post-quantum key, with an optional two-layer encryption mode.

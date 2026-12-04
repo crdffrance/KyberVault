@@ -1,8 +1,8 @@
-# KyberVault
+# CRDF KyberVault
 
-[Download from GitHub Releases](https://github.com/crdffrance/KyberVault/releases) · [Français](README.fr.md) · [Build status](https://github.com/crdffrance/KyberVault/actions)
+[CRDF Labs](https://www.crdf.fr/) · [Download from GitHub Releases](https://github.com/crdffrance/KyberVault/releases) · [Français](README.fr.md) · [Build status](https://github.com/crdffrance/KyberVault/actions)
 
-KyberVault encrypts files and folders locally. The initial targets are Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64. Encryption and decryption work offline; update checks contact GitHub Releases.
+CRDF KyberVault encrypts files and folders locally. The initial targets are Windows 11 x64, macOS 15 and later on Intel and Apple Silicon, and Ubuntu 24.04 x64. Encryption and decryption work offline; update checks contact GitHub Releases.
 
 ## Download
 
