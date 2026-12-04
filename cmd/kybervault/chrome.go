@@ -3,6 +3,7 @@ package main
 import (
 	_ "embed"
 	"net/url"
+	"strings"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
@@ -126,8 +127,18 @@ func brandHeader(d *desktop) fyne.CanvasObject {
 	})
 	brand := container.NewVBox(title, subtitle)
 	website := widget.NewHyperlink("www.crdf.fr", &url.URL{Scheme: "https", Host: "www.crdf.fr", Path: "/"})
-	row := container.NewBorder(nil, nil, nil, website, container.NewHBox(logo, workspaceInset(1, 0, 10, 0, brand)))
+	version := widget.NewRichText(&widget.TextSegment{
+		Text: displayVersion(Version), Style: widget.RichTextStyle{ColorName: theme.ColorNameDisabled},
+	})
+	row := container.NewBorder(nil, nil, nil, container.NewVBox(version, website), container.NewHBox(logo, workspaceInset(1, 0, 10, 0, brand)))
 	return container.NewVBox(workspaceInset(12, 6, 24, 24, row), widget.NewSeparator())
+}
+
+func displayVersion(version string) string {
+	if strings.HasPrefix(version, "main-") && len(version) > len("main-")+12 {
+		return version[:len("main-")+12]
+	}
+	return version
 }
 
 func operationStatus(d *desktop) *fyne.Container {

@@ -116,6 +116,11 @@ func writeTarFile(archive *tar.Writer, root *os.Root, relative, name string, inf
 	header := &tar.Header{
 		Name: name, Mode: 0o600, Size: info.Size(), Typeflag: tar.TypeReg, Format: tar.FormatPAX,
 	}
+	// Retain the ability to run selected binaries without restoring broader
+	// source permissions (including group/world access or special bits).
+	if info.Mode().Perm()&0o111 != 0 {
+		header.Mode = 0o700
+	}
 	if err := archive.WriteHeader(header); err != nil {
 		return err
 	}
@@ -181,7 +186,11 @@ func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, de
 	if err := destination.MkdirAll(filepath.Dir(relative), 0o700); err != nil {
 		return err
 	}
-	file, err := destination.OpenFile(relative, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	mode := fs.FileMode(0o600)
+	if header.Mode&0o111 != 0 {
+		mode = 0o700
+	}
+	file, err := destination.OpenFile(relative, os.O_WRONLY|os.O_CREATE|os.O_EXCL, mode)
 	if err != nil {
 		return err
 	}

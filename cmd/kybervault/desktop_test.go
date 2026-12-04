@@ -37,6 +37,37 @@ func TestValidOutputName(t *testing.T) {
 	}
 }
 
+func TestDisplayVersion(t *testing.T) {
+	if got := displayVersion("v0.1.1-alpha.1"); got != "v0.1.1-alpha.1" {
+		t.Fatalf("alpha version was truncated: %q", got)
+	}
+	if got := displayVersion("main-0123456789abcdef0123456789abcdef01234567"); got != "main-0123456789ab" {
+		t.Fatalf("main version was not shortened for the header: %q", got)
+	}
+}
+
+func TestVaultNameFollowsSingleSource(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	root := t.TempDir()
+	file := writeSelectionFile(t, filepath.Join(root, "programme.exe"), []byte{0, 1, 2, 255})
+	d.acceptSelection([]string{file})
+	if got, err := d.encrypt.output.finalPath(); err != nil || got != filepath.Join(root, "programme.exe.tar.age") {
+		t.Fatalf("single source vault path = %q, %v", got, err)
+	}
+	second := writeSelectionFile(t, filepath.Join(root, "notes.txt"), nil)
+	d.acceptSelection([]string{second})
+	if got, err := d.encrypt.output.finalPath(); err != nil || got != filepath.Join(root, "Archive.tar.age") {
+		t.Fatalf("combined archive path = %q, %v", got, err)
+	}
+	d.encrypt.setOutputPath(filepath.Join(root, "Personnel.tar.age"))
+	d.encrypt.refreshSources()
+	if got, err := d.encrypt.output.finalPath(); err != nil || got != filepath.Join(root, "Personnel.tar.age") {
+		t.Fatalf("custom vault path changed = %q, %v", got, err)
+	}
+}
+
 func TestRestoreParanoAllowsExistingCredentialCombinations(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)
