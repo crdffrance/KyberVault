@@ -3,16 +3,65 @@ package update
 import (
 	"archive/tar"
 	"compress/gzip"
+	"context"
 	"crypto/mldsa"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
+
+func TestReleaseListPaginatesBeyondFormerTotalSizeLimit(t *testing.T) {
+	const total = 12
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.Path != "/releases" || r.URL.Query().Get("per_page") != strconv.Itoa(releasePageSize) {
+			t.Errorf("unexpected release request: %s", r.URL)
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		page, err := strconv.Atoi(r.URL.Query().Get("page"))
+		if err != nil || page < 1 || page > 2 {
+			t.Errorf("unexpected page: %q", r.URL.Query().Get("page"))
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		var batch []map[string]any
+		for i := (page - 1) * releasePageSize; i < min(page*releasePageSize, total); i++ {
+			batch = append(batch, map[string]any{
+				"tag_name": fmt.Sprintf("main-%040x", i),
+				"body":     strings.Repeat("release notes", 1000),
+			})
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(batch); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer server.Close()
+
+	releases, err := listReleases(context.Background(), server.Client(), server.URL+"/releases")
+	if err != nil {
+		t.Fatal(err)
+	}
+	lastTag := ""
+	if len(releases) != 0 {
+		lastTag = releases[len(releases)-1].Tag
+	}
+	if len(releases) != total || requests.Load() != 2 || lastTag != fmt.Sprintf("main-%040x", total-1) {
+		t.Fatalf("got %d releases in %d requests; last tag = %q", len(releases), requests.Load(), lastTag)
+	}
+}
 
 func testManifest(tag string, generation uint64) Manifest {
 	m := Manifest{Format: 1, Tag: tag, Generation: generation}
