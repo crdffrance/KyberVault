@@ -127,10 +127,11 @@ func brandHeader(d *desktop) fyne.CanvasObject {
 	})
 	brand := container.NewVBox(title, subtitle)
 	website := widget.NewHyperlink("www.crdf.fr", &url.URL{Scheme: "https", Host: "www.crdf.fr", Path: "/"})
-	version := widget.NewRichText(&widget.TextSegment{
-		Text: displayVersion(Version), Style: widget.RichTextStyle{ColorName: theme.ColorNameDisabled},
-	})
-	row := container.NewBorder(nil, nil, nil, container.NewVBox(version, website), container.NewHBox(logo, workspaceInset(1, 0, 10, 0, brand)))
+	version := widget.NewLabelWithStyle(displayVersion(Version), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	updates := widget.NewButton(d.t("Mises à jour", "Updates"), func() { d.checkUpdates(true) })
+	about := widget.NewButton(d.t("À propos", "About"), d.showAbout)
+	controls := container.NewVBox(container.NewHBox(version, website), container.NewHBox(updates, about))
+	row := container.NewBorder(nil, nil, nil, controls, container.NewHBox(logo, workspaceInset(1, 0, 10, 0, brand)))
 	return container.NewVBox(workspaceInset(12, 6, 24, 24, row), widget.NewSeparator())
 }
 
