@@ -84,6 +84,10 @@ func TestDocumentationScreenshots(t *testing.T) {
 		d.clearSelection()
 		d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(file)})
 		d.encrypt.setProtectionMode(vault.ModePassphrase)
+		d.encrypt.padding.SetChecked(false)
+		d.encrypt.output.directory = vaultDirectory
+		d.encrypt.output.location.SetText(vaultDirectory)
+		d.encrypt.refresh()
 		if path, err := d.encrypt.output.finalPath(); err != nil || filepath.Base(path) != fileName+".tar.age" {
 			t.Fatalf("single-file passphrase vault name = %q, %v", path, err)
 		}
