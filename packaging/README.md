@@ -33,6 +33,14 @@ The publishing workflows continue to publish packages if this secret is absent, 
 
 Development and numbered releases are separate update channels. Alpha installations accept newer alpha or stable releases; stable installations accept only newer stable releases. The app checks at startup and through **Updates → Check for updates**, and installs only after confirmation. A user-writable installation is needed for Windows and the portable Linux archive; Debian installation requires `pkexec` and system permission. On macOS, the app must run from a writable `KyberVault.app` bundle. Gatekeeper can still block an ad-hoc signed, unnotarized update.
 
+## Recovering from an update check error
+
+Builds before [main-b87bb71](https://github.com/crdffrance/KyberVault/releases/tag/main-b87bb71c07f8efb2f10dda7c7989916398054a77) can report `update check failed: release list exceeds its size limit`. They requested 30 GitHub releases in one response but rejected a list larger than 128 KiB. The failed check stops before downloading or installing anything; it does not change vaults or key backups.
+
+Download `main-b87bb71` or a newer `main` prerelease from [Releases](https://github.com/crdffrance/KyberVault/releases). Choose `macos-arm64` for Apple Silicon, `macos-amd64` for Intel, `windows-amd64` for Windows, or the appropriate Linux package. Verify the SHA-256 digest and provenance as described above, then install the package in place of the older application. On macOS, replace the whole `KyberVault.app` bundle rather than copying files into it. A numbered alpha does not update to a `main` prerelease automatically, so this transition also requires manual installation.
+
+The fixed checker reads up to 30 releases in pages of 10, with a 1 MiB response limit per page. It still accepts an update only after verifying the pinned ML-DSA-65 signature, package size, and SHA-256 digest.
+
 ## Opening on macOS
 
 After verification, extract the archive that matches your Mac (`arm64` for Apple Silicon; `amd64` for Intel) and move `KyberVault.app` to Applications. When Gatekeeper blocks it, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if you have verified and trust this exact release. This is a per-app override offered by macOS, and it may be unavailable under a managed Mac's policy. Do not disable Gatekeeper globally or remove the quarantine attribute. [Apple's instructions](https://support.apple.com/en-us/102445)
@@ -53,6 +61,6 @@ Install Go 1.27.4 and the [Fyne platform prerequisites](https://docs.fyne.io/sta
 bash packaging/build.sh v0.1.1-alpha.1
 ```
 
-The output is in `dist/`. The macOS script signs the completed `.app` ad hoc and runs `codesign --verify --deep --strict`; it does not submit anything to Apple. The CI checks the package and runs uncached encryption/decryption round trips on every pull request and `main` push. The dependency review check blocks PRs that introduce known vulnerabilities of moderate severity or higher, and the Linux job runs `govulncheck` and the race detector. A weekly workflow fuzzes archive paths and OpenPGP headers. [Automated testing guide](../docs/TESTING.md)
+The output is in `dist/`. The macOS script signs the completed `.app` ad hoc and runs `codesign --verify --deep --strict`; it does not submit anything to Apple. The CI checks the package and runs uncached encryption/decryption round trips on every pull request and `main` push. The dependency review check blocks PRs that introduce known vulnerabilities of moderate severity or higher, and the Linux job runs `govulncheck` and the race detector. A weekly workflow fuzzes archive paths, OpenPGP headers, and Ultra Parano headers. [Automated testing guide](../docs/TESTING.md)
 
 Before relying on a vault, back up the private key and its passphrase separately and test a full restore. Keep the original files until recovery is confirmed.

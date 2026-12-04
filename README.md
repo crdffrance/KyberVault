@@ -6,11 +6,11 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-The first numbered alpha is [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1). It is intended for testing: keep the original files and verify that you can restore a sample vault. Choose a package under **Assets** in [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Each successful push to `main` also publishes a development prerelease. Every release includes tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
+For the features documented below, download [main-b87bb71](https://github.com/crdffrance/KyberVault/releases/tag/main-b87bb71c07f8efb2f10dda7c7989916398054a77) or a newer `main-<commit SHA>` development prerelease from [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-The numbered alpha predates the latest naming, archive-permission, and automated-test improvements. For the features documented below, choose a newer `main-<commit SHA>` development prerelease from Releases.
+The first numbered alpha, [v0.1.1-alpha.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.1), remains available for testing but predates the latest naming, archive-permission, automated-test, and updater improvements. A numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
 
-| System | `v0.1.1-alpha.1` asset |
+| System | Historical `v0.1.1-alpha.1` asset |
 |---|---|
 | Windows 11 x64 | `KyberVault-v0.1.1-alpha.1-windows-amd64.exe` |
 | macOS 15+, Intel | `KyberVault-v0.1.1-alpha.1-macos-amd64-unsigned.tar.gz` |
@@ -24,6 +24,8 @@ These builds are **not signed with Windows or Apple developer certificates**, an
 CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases update to newer alpha releases or a newer stable release, and stable releases update to newer stable releases. You can also click **Updates** in the window header or use **Updates → Check for updates** in the menu bar. On macOS, the menu bar is at the top of the screen, outside the app window. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
 
 Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and verifies its bundle signature; Linux updates a portable binary or invokes the system's `pkexec`/`dpkg` flow for a `.deb` installation. The installation location must be writable, or the system must grant the required package-manager permission. The update signature is independent of Apple Developer ID and Windows Authenticode, so operating-system trust warnings can still appear. [Updater key setup and limitations](packaging/README.md#automatic-update-signing)
+
+If an older build shows **`update check failed: release list exceeds its size limit`**, install [main-b87bb71](https://github.com/crdffrance/KyberVault/releases/tag/main-b87bb71c07f8efb2f10dda7c7989916398054a77) or a newer `main` prerelease manually. The affected updater cannot discover its own fix. Choose the package for your system, verify it, and replace the old application; your vault and key-backup files do not need to be recreated. The corrected checker reads the 30 most recent GitHub releases in bounded pages of 10 and still requires a valid signed update manifest. [Manual installation and verification](packaging/README.md#recovering-from-an-update-check-error)
 
 ## Screenshots
 
