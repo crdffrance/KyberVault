@@ -51,14 +51,18 @@ func TestVaultNameFollowsSingleSource(t *testing.T) {
 	t.Cleanup(app.Quit)
 	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
 	root := t.TempDir()
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
 	file := writeSelectionFile(t, filepath.Join(root, "programme.exe"), []byte{0, 1, 2, 255})
 	d.acceptSelection([]string{file})
-	if got, err := d.encrypt.output.finalPath(); err != nil || got != filepath.Join(root, "programme.exe.tar.age") {
+	if got, err := d.encrypt.output.finalPath(); err != nil || got != filepath.Join(resolvedRoot, "programme.exe.tar.age") {
 		t.Fatalf("single source vault path = %q, %v", got, err)
 	}
 	second := writeSelectionFile(t, filepath.Join(root, "notes.txt"), nil)
 	d.acceptSelection([]string{second})
-	if got, err := d.encrypt.output.finalPath(); err != nil || got != filepath.Join(root, "Archive.tar.age") {
+	if got, err := d.encrypt.output.finalPath(); err != nil || got != filepath.Join(resolvedRoot, "Archive.tar.age") {
 		t.Fatalf("combined archive path = %q, %v", got, err)
 	}
 	d.encrypt.setOutputPath(filepath.Join(root, "Personnel.tar.age"))
