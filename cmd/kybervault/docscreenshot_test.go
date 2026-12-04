@@ -85,6 +85,9 @@ func TestDocumentationScreenshots(t *testing.T) {
 
 func captureDocumentationScreenshot(t *testing.T, window fyne.Window, output, name string) {
 	t.Helper()
+	// The headless painter does not lay out newly shown icons during Capture.
+	// Refresh the complete workspace after switching between encrypt and decrypt.
+	window.Canvas().Content().Refresh()
 	image := window.Canvas().Capture()
 	if image == nil {
 		t.Fatal("Fyne returned an empty screenshot")
