@@ -87,4 +87,6 @@ go run -mod=readonly ./cmd/kybervault
 
 The engine and interface can be tested independently. The `docscreenshot` test renders all six documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
 
+Every pull request and push to `main` runs uncached encryption/decryption tests on Windows, macOS Intel, macOS Apple Silicon, and Linux. The end-to-end matrix checks all three vault modes with mixed files, folders, empty and binary files, executable permissions, and size padding. Additional scenarios reject incorrect credentials, altered ciphertext, cancellation, and existing destinations; they also restore a signed Parano vault through its recovery key. Linux runs the suite under the race detector, and a weekly job fuzzes archive paths and OpenPGP headers. [CI workflow](.github/workflows/ci.yml) · [Fuzz workflow](.github/workflows/fuzz.yml)
+
 The source code is licensed under Apache-2.0. The word-list attribution is in `NOTICE`. [License](LICENSE) · [Attribution](NOTICE)

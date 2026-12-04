@@ -87,4 +87,6 @@ go run -mod=readonly ./cmd/kybervault
 
 Le moteur et l’interface se testent séparément. Le test `docscreenshot` produit les six captures à partir de l’interface Fyne réelle avec des données d’exemple ; la CI Linux les joint aux pull requests dans l’artefact `documentation-screenshots` pour vérification. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
 
+Chaque pull request et push sur `main` exécute sans cache les tests de chiffrement et déchiffrement sur Windows, macOS Intel, macOS Apple Silicon et Linux. La matrice de bout en bout couvre les trois modes avec fichiers, dossiers, fichiers vides et binaires, droits d’exécution et arrondi de taille. D’autres scénarios rejettent les mauvais secrets, les coffres altérés, l’annulation et les destinations existantes ; ils restaurent aussi un coffre Parano signé avec sa clé de secours. Linux exécute les tests avec le détecteur de concurrence, et une tâche hebdomadaire soumet les chemins d’archive et en-têtes OpenPGP au fuzzing. [Workflow CI](.github/workflows/ci.yml) · [Workflow fuzz](.github/workflows/fuzz.yml)
+
 Le code source est sous licence Apache-2.0. L’attribution de la liste de mots est dans `NOTICE`. [Licence](LICENSE) · [Attribution](NOTICE)
