@@ -29,30 +29,40 @@ func TestDocumentationScreenshots(t *testing.T) {
 	}
 
 	fixture := t.TempDir()
-	file := filepath.Join(fixture, "Annual report.pdf")
-	folder := filepath.Join(fixture, "Project notes")
-	if err := os.WriteFile(file, []byte("Documentation screenshot fixture\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(folder, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	identity, err := age.GenerateHybridIdentity()
-	if err != nil {
-		t.Fatal(err)
-	}
-	archive := filepath.Join(fixture, "Project.tar.age.pgp")
-	if err := vault.Encrypt(context.Background(), vault.EncryptRequest{
-		Sources:     []string{file},
-		Destination: archive,
-		Mode:        vault.ModeParano,
-		Recipient:   identity.Recipient().String(),
-		Passphrase:  "documentation fixture passphrase",
-	}, nil); err != nil {
-		t.Fatal(err)
-	}
-
 	for _, language := range []uiLanguage{english, french} {
+		root := filepath.Join(fixture, string(language))
+		if err := os.Mkdir(root, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		fileName, folderName, vaultName := "Annual report.pdf", "Project notes", "Project.tar.age.pgp"
+		vaultDirectory, restoreDirectory := "/Documents/Vaults", "/Documents/Restored"
+		if language == french {
+			fileName, folderName, vaultName = "Rapport annuel.pdf", "Notes du projet", "Projet.tar.age.pgp"
+			vaultDirectory, restoreDirectory = "/Documents/Coffres", "/Documents/Restaurés"
+		}
+		file := filepath.Join(root, fileName)
+		folder := filepath.Join(root, folderName)
+		if err := os.WriteFile(file, []byte("Documentation screenshot fixture\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Mkdir(folder, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		identity, err := age.GenerateHybridIdentity()
+		if err != nil {
+			t.Fatal(err)
+		}
+		archive := filepath.Join(root, vaultName)
+		if err := vault.Encrypt(context.Background(), vault.EncryptRequest{
+			Sources:     []string{file},
+			Destination: archive,
+			Mode:        vault.ModeParano,
+			Recipient:   identity.Recipient().String(),
+			Passphrase:  "documentation fixture passphrase",
+		}, nil); err != nil {
+			t.Fatal(err)
+		}
+
 		app := test.NewApp()
 		app.Settings().SetTheme(vaultTheme{Theme: theme.DarkTheme()})
 		app.Preferences().SetString(languagePreference, string(language))
@@ -68,14 +78,22 @@ func TestDocumentationScreenshots(t *testing.T) {
 		}
 		d.encrypt.parano.SetChecked(true)
 		d.encrypt.padding.SetChecked(true)
-		d.encrypt.setOutputPath(filepath.Join("/Documents/Vaults", "Project.tar.age.pgp"))
+		d.encrypt.setOutputPath(filepath.Join(vaultDirectory, vaultName))
 		captureDocumentationScreenshot(t, window, output, "encrypt-parano-"+string(language)+".png")
+
+		d.clearSelection()
+		d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(file)})
+		d.encrypt.setProtectionMode(vault.ModePassphrase)
+		if path, err := d.encrypt.output.finalPath(); err != nil || filepath.Base(path) != fileName+".tar.age" {
+			t.Fatalf("single-file passphrase vault name = %q, %v", path, err)
+		}
+		captureDocumentationScreenshot(t, window, output, "encrypt-passphrase-"+string(language)+".png")
 
 		d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(archive)})
 		if d.restore.archive != archive || d.restore.mode != vault.ModeParano {
 			t.Fatal("the fixture archive was not recognized for decryption")
 		}
-		d.restore.output.directory = "/Documents/Restored"
+		d.restore.output.directory = restoreDirectory
 		d.restore.output.location.SetText(d.restore.output.directory)
 		d.restore.refresh()
 		captureDocumentationScreenshot(t, window, output, "decrypt-"+string(language)+".png")

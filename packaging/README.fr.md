@@ -53,6 +53,6 @@ Installez Go 1.27.4 et les [prérequis Fyne de votre plateforme](https://docs.fy
 bash packaging/build.sh v0.1.1-alpha.1
 ```
 
-Le résultat est dans `dist/`. Sous macOS, le script signe le `.app` complet de manière ad hoc puis exécute `codesign --verify --deep --strict` ; il ne soumet rien à Apple. La CI vérifie les paquets sur chaque PR. La revue des dépendances bloque les PR qui introduisent des vulnérabilités connues de gravité modérée ou supérieure. Le job Linux exécute aussi `govulncheck` et le détecteur de concurrence. Une tâche hebdomadaire teste par fuzzing les chemins d'archive et les en-têtes OpenPGP.
+Le résultat est dans `dist/`. Sous macOS, le script signe le `.app` complet de manière ad hoc puis exécute `codesign --verify --deep --strict` ; il ne soumet rien à Apple. La CI vérifie les paquets et exécute sans cache les tests de chiffrement et déchiffrement sur chaque PR et push sur `main`. La revue des dépendances bloque les PR qui introduisent des vulnérabilités connues de gravité modérée ou supérieure. Le job Linux exécute aussi `govulncheck` et le détecteur de concurrence. Une tâche hebdomadaire teste par fuzzing les chemins d'archive et les en-têtes OpenPGP. [Guide des tests automatisés](../docs/TESTING.fr.md)
 
 Avant de compter sur un coffre, sauvegardez séparément la clé privée et sa phrase, puis testez une restauration complète. Gardez les fichiers originaux jusqu'à confirmation de leur récupération.
