@@ -18,35 +18,36 @@ import (
 )
 
 type restoreView struct {
-	desktop        *desktop
-	selection      fyne.CanvasObject
-	content        fyne.CanvasObject
-	action         fyne.CanvasObject
-	archive        string
-	archiveLabel   *widget.Label
-	removeArchive  *widget.Button
-	mode           vault.Mode
-	passphrase     *widget.Entry
-	passphraseBox  *fyne.Container
-	key            string
-	keyLabel       *widget.Label
-	keyButton      *widget.Button
-	keyPassphrase  *widget.Entry
-	keyPassBox     *fyne.Container
-	keyBox         *fyne.Container
-	hasSignature   bool
-	signingPublic  string
-	signingBox     *fyne.Container
-	signingLabel   *widget.Label
-	signingButton  *widget.Button
-	signingConfirm *widget.Check
-	destination    *fyne.Container
-	output         *outputPicker
-	outputSummary  *widget.Label
-	outputToggle   *widget.Button
-	outputExpanded bool
-	submit         *widget.Button
-	actionHint     *widget.Label
+	desktop         *desktop
+	selection       fyne.CanvasObject
+	content         fyne.CanvasObject
+	action          fyne.CanvasObject
+	archive         string
+	archiveLabel    *widget.Label
+	removeArchive   *widget.Button
+	mode            vault.Mode
+	passphrase      *widget.Entry
+	passphraseBox   *fyne.Container
+	key             string
+	keyLabel        *widget.Label
+	keyButton       *widget.Button
+	keyPassphrase   *widget.Entry
+	keyPassBox      *fyne.Container
+	keyBox          *fyne.Container
+	hasSignature    bool
+	signingPublic   string
+	signingBox      *fyne.Container
+	signingLabel    *widget.Label
+	signingButton   *widget.Button
+	signingConfirm  *widget.Check
+	unsignedConfirm *widget.Check
+	destination     *fyne.Container
+	output          *outputPicker
+	outputSummary   *widget.Label
+	outputToggle    *widget.Button
+	outputExpanded  bool
+	submit          *widget.Button
+	actionHint      *widget.Label
 }
 
 func newRestoreView(d *desktop) *restoreView {
@@ -70,7 +71,8 @@ func newRestoreView(d *desktop) *restoreView {
 	r.signingLabel = wrappingLabel(d.t("Coffre signé · choisissez la clé publique du signataire", "Signed vault · choose the signer's public key"))
 	r.signingButton = widget.NewButton(d.t("Choisir la clé du signataire", "Choose signer key"), r.chooseSigningKey)
 	r.signingConfirm = widget.NewCheck(d.t("J’ai vérifié l’empreinte du signataire par un autre canal", "I verified the signer fingerprint through another channel"), func(bool) { r.refresh() })
-	r.signingBox = container.NewVBox(r.signingLabel, r.signingButton, r.signingConfirm)
+	r.unsignedConfirm = widget.NewCheck(d.t("Je n’attends pas de signature pour ce coffre", "I do not expect a signature for this vault"), func(bool) { r.refresh() })
+	r.signingBox = container.NewVBox(r.signingLabel, r.signingButton, r.signingConfirm, r.unsignedConfirm)
 	r.output = newOutputPicker(d, d.t("Nom du nouveau dossier", "New folder name"), r.restoreFolderName(""), r.refresh)
 	r.outputSummary = pathLabel("")
 	r.outputToggle = widget.NewButton(d.t("Modifier", "Change"), func() {
@@ -123,6 +125,7 @@ func (r *restoreView) clearArchive() {
 	r.archive, r.mode = "", ""
 	r.hasSignature, r.signingPublic = false, ""
 	r.signingConfirm.SetChecked(false)
+	r.unsignedConfirm.SetChecked(false)
 	r.signingLabel.SetText(r.desktop.t("Coffre signé · choisissez la clé publique du signataire", "Signed vault · choose the signer's public key"))
 	r.archiveLabel.SetText("")
 	r.key = ""
@@ -217,7 +220,7 @@ func (r *restoreView) updateKeyLabel() {
 
 func (r *restoreView) refresh() {
 	busy := r.desktop.job != nil
-	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyButton, r.keyPassphrase, r.signingButton, r.signingConfirm, r.outputToggle)
+	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyButton, r.keyPassphrase, r.signingButton, r.signingConfirm, r.unsignedConfirm, r.outputToggle)
 	r.output.setEnabled(!busy)
 	needsPassphrase := r.mode == vault.ModePassphrase || r.mode == vault.ModeParano
 	needsKey := r.mode == vault.ModeHybrid || r.mode == vault.ModeParano
@@ -226,6 +229,9 @@ func (r *restoreView) refresh() {
 	setVisible(r.keyBox, needsKey)
 	setVisible(r.keyPassBox, needsKey && r.key != "")
 	setVisible(r.signingBox, r.archive != "")
+	setVisible(r.signingButton, r.hasSignature)
+	setVisible(r.signingConfirm, r.hasSignature)
+	setVisible(r.unsignedConfirm, r.archive != "" && !r.hasSignature)
 	setVisible(r.destination, r.archive != "")
 	setVisible(r.output.content, r.outputExpanded)
 	if r.outputExpanded {
@@ -251,6 +257,8 @@ func (r *restoreView) refresh() {
 		invalid = r.desktop.t("Vérifiez la clé publique du signataire.", "Verify the signer's public key.")
 	case r.signingPublic != "" && !r.hasSignature:
 		invalid = r.desktop.t("La signature attendue est absente.", "The required signature is missing.")
+	case !r.hasSignature && !r.unsignedConfirm.Checked:
+		invalid = r.desktop.t("Confirmez qu’aucune signature n’est attendue.", "Confirm that no signature is expected.")
 	case outputErr != nil:
 		invalid = r.desktop.errorText(outputErr)
 	}

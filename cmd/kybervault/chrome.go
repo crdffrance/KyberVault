@@ -124,7 +124,7 @@ func brandHeader(d *desktop) fyne.CanvasObject {
 
 func operationStatus(d *desktop) *fyne.Container {
 	row := container.NewBorder(nil, nil, nil, container.NewHBox(d.cancel, d.reveal), d.status)
-	return container.NewVBox(row, d.progress, d.working)
+	return container.NewVBox(row, d.progress, d.working, d.metrics)
 }
 
 func workspaceHeading(title string) *widget.Label {

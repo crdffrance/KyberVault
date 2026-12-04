@@ -76,7 +76,7 @@ func newEncryptView(d *desktop) *encryptView {
 	e.chooseKey = widget.NewButton(d.t("Choisir une clé", "Choose a key"), e.showRecipientDialog)
 	e.recoveryState = wrappingLabel("")
 	e.chooseRecovery = widget.NewButton(d.t("Ajouter une clé de secours", "Add a recovery key"), e.showRecoveryDialog)
-	e.padding = widget.NewCheck(d.t("Masquer la taille du coffre", "Hide vault size"), func(bool) { e.refresh() })
+	e.padding = widget.NewCheck(d.t("Arrondir la taille du coffre", "Round vault size"), func(bool) { e.refresh() })
 	e.parano = widget.NewCheck(d.t("Mode Parano", "Parano mode"), func(enabled bool) {
 		if e.mode == vault.ModePassphrase || enabled == (e.mode == vault.ModeParano) {
 			return
@@ -522,8 +522,8 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 	validate("")
 
 	box := container.NewVBox(
-		wrappingLabel(d.t("Ce mode repose sur votre phrase, sans clé publique post-quantique. Préférez la phrase générée et conservez-la pour ouvrir le coffre.",
-			"This mode relies on your passphrase, without a post-quantum public key. Prefer the generated phrase and keep it to open the vault.")),
+		wrappingLabel(d.t("Ce mode repose sur votre phrase, sans clé publique post-quantique. Préférez la phrase générée : une phrase personnelle courte ou réutilisée peut être devinée malgré scrypt.",
+			"This mode relies on your passphrase, without a post-quantum public key. Prefer the generated phrase: a short or reused personal phrase can be guessed despite scrypt.")),
 		field(d.t("Phrase secrète", "Passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
 		field(d.t("Confirmer la phrase", "Confirm passphrase"), confirm),
 		copyNotice,

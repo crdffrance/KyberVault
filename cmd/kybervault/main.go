@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"runtime"
+	"strconv"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -18,17 +19,33 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/crdffrance/KyberVault/internal/l10n"
+	"github.com/crdffrance/KyberVault/internal/update"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
 
 var Version = "dev"
+var BuildNumber = "0"
 
 func main() {
 	version := flag.Bool("version", false, "show the version")
 	smokeTest := flag.Bool("smoke-test", false, "check that the desktop app starts")
+	applyUpdate := flag.Bool("apply-update", false, "apply a verified update")
+	updateDir := flag.String("update-dir", "", "staged update directory")
+	updateTarget := flag.String("update-target", "", "installed executable or application")
+	updatePlatform := flag.String("update-platform", "", "update package platform")
+	updateTag := flag.String("update-tag", "", "update release tag")
 	flag.Parse()
 	if *version {
 		fmt.Printf("KyberVault %s\n", Version)
+		return
+	}
+	if *applyUpdate {
+		build, _ := strconv.ParseUint(BuildNumber, 10, 64)
+		time.Sleep(2 * time.Second)
+		if err := update.Apply(*updateDir, *updateTarget, *updatePlatform, *updateTag, Version, build); err != nil {
+			fmt.Fprintln(os.Stderr, "KyberVault update failed:", err)
+			os.Exit(1)
+		}
 		return
 	}
 
@@ -50,6 +67,9 @@ func main() {
 		prefs = a.Preferences()
 	}
 	d := newDesktop(w, prefs)
+	if !*smokeTest {
+		time.AfterFunc(5*time.Second, func() { fyne.Do(func() { d.checkUpdates(false) }) })
+	}
 	w.Resize(fyne.NewSize(720, 600))
 	if flag.NArg() != 0 && !*smokeTest {
 		d.acceptSelection(flag.Args())
@@ -77,12 +97,15 @@ type desktop struct {
 	chrome        *workspaceChrome
 	statusBox     *fyne.Container
 	status        *widget.Label
+	metrics       *widget.Label
 	progress      *widget.ProgressBar
 	working       *widget.ProgressBarInfinite
 	cancel        *widget.Button
 	reveal        *widget.Button
 	job           *operation
+	progressRate  progressTracker
 	closeAfterJob bool
+	updating      bool
 }
 
 type operation struct {
@@ -125,6 +148,8 @@ func newDesktop(w fyne.Window, prefs fyne.Preferences) *desktop {
 
 func (d *desktop) buildWorkspace() {
 	d.status = wrappingLabel("")
+	d.metrics = wrappingLabel("")
+	d.metrics.Hide()
 	d.progress = widget.NewProgressBar()
 	d.working = widget.NewProgressBarInfinite()
 	d.working.Stop()
@@ -155,7 +180,9 @@ func (d *desktop) mainMenu() *fyne.MainMenu {
 	keys := fyne.NewMenu(d.t("Clés", "Keys"),
 		fyne.NewMenuItem(d.t("Créer une clé post-quantique…", "Create a post-quantum key…"), d.showKeyDialog),
 		fyne.NewMenuItem(d.t("Créer une clé de signature…", "Create a signing key…"), d.showSigningKeyDialog))
-	return fyne.NewMainMenu(file, keys, d.languageMenu())
+	updates := fyne.NewMenu(d.t("Mises à jour", "Updates"),
+		fyne.NewMenuItem(d.t("Vérifier les mises à jour…", "Check for updates…"), func() { d.checkUpdates(true) }))
+	return fyne.NewMainMenu(file, keys, updates, d.languageMenu())
 }
 
 func (d *desktop) chooseFile() {
@@ -193,7 +220,7 @@ func (d *desktop) acceptSelection(paths []string) {
 }
 
 func (d *desktop) routeSelection(paths []string) error {
-	if d.job != nil {
+	if d.job != nil || d.updating {
 		return nil
 	}
 	incoming, err := resolveSelection(paths)
@@ -215,7 +242,7 @@ func (d *desktop) routeSelection(paths []string) error {
 }
 
 func (d *desktop) clearSelection() {
-	if d.job != nil {
+	if d.job != nil || d.updating {
 		return
 	}
 	d.encrypt.clearSources()
@@ -246,13 +273,15 @@ func (d *desktop) start(
 	onSuccess func(),
 	successMessage, folder string,
 ) {
-	if d.job != nil {
+	if d.job != nil || d.updating {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	job := &operation{cancel: cancel}
 	d.job = job
 	d.status.SetText(message)
+	d.progressRate = progressTracker{}
+	d.metrics.Hide()
 	d.statusBox.Show()
 	d.progress.Hide()
 	d.working.Show()
@@ -266,6 +295,22 @@ func (d *desktop) start(
 	d.updateView()
 
 	go func() {
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		go func() {
+			for {
+				select {
+				case <-ticker.C:
+					fyne.Do(func() {
+						if d.job == job && d.progressRate.phase == "process" {
+							d.refreshMetrics(d.progressRate.lastProgress, time.Now())
+						}
+					})
+				case <-ctx.Done():
+					return
+				}
+			}
+		}()
 		var lastPhase string
 		var lastUpdate time.Time
 		err := run(ctx, func(update vault.Progress) {
@@ -286,6 +331,7 @@ func (d *desktop) start(
 			d.working.Stop()
 			d.working.Hide()
 			d.progress.Hide()
+			d.metrics.Hide()
 			d.cancel.Hide()
 
 			if d.closeAfterJob {
@@ -324,6 +370,7 @@ func (d *desktop) cancelOperation() {
 }
 
 func (d *desktop) displayProgress(update vault.Progress) {
+	d.refreshMetrics(update, time.Now())
 	switch update.Phase {
 	case "prepare":
 		d.status.SetText(d.t("Préparation…", "Preparing…"))

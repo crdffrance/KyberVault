@@ -1,0 +1,154 @@
+package update
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"crypto/mldsa"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func testManifest(tag string, generation uint64) Manifest {
+	m := Manifest{Format: 1, Tag: tag, Generation: generation}
+	for _, item := range []struct{ platform, suffix string }{
+		{"windows-amd64", "-windows-amd64.exe"},
+		{"macos-amd64", "-macos-amd64-unsigned.tar.gz"},
+		{"macos-arm64", "-macos-arm64-unsigned.tar.gz"},
+		{"linux-amd64-deb", "-linux-amd64.deb"},
+		{"linux-amd64", "-linux-amd64.tar.gz"},
+	} {
+		m.Assets = append(m.Assets, Asset{Platform: item.platform, Name: "KyberVault-" + tag + item.suffix,
+			Size: 1, SHA256: strings.Repeat("a", 64)})
+	}
+	return m
+}
+
+func TestSignedManifestRejectsTamperingAndDuplicateAssets(t *testing.T) {
+	seed := sha256.Sum256([]byte("KyberVault update test key"))
+	private, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := testManifest("v1.2.3", 42)
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, err := private.SignDeterministic(raw, &mldsa.Options{Context: signContext})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig := []byte(base64.StdEncoding.EncodeToString(signed))
+	if _, err := verifyWithKey(raw, sig, private.PublicKey().Bytes()); err != nil {
+		t.Fatal(err)
+	}
+	changed := append([]byte(nil), raw...)
+	changed[len(changed)-2] ^= 1
+	if _, err := verifyWithKey(changed, sig, private.PublicKey().Bytes()); err == nil {
+		t.Fatal("tampered manifest accepted")
+	}
+	m.Assets[4] = m.Assets[3]
+	raw, _ = json.Marshal(m)
+	signed, err = private.SignDeterministic(raw, &mldsa.Options{Context: signContext})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig = []byte(base64.StdEncoding.EncodeToString(signed))
+	if _, err := verifyWithKey(raw, sig, private.PublicKey().Bytes()); err == nil {
+		t.Fatal("a signed manifest with a duplicate platform was accepted")
+	}
+}
+
+func TestNoRollbackOrChannelSwitch(t *testing.T) {
+	old := "main-" + strings.Repeat("a", 40)
+	next := testManifest("main-"+strings.Repeat("b", 40), 12)
+	if newer(old, 12, next) || !newer(old, 11, next) {
+		t.Fatal("development build ordering failed")
+	}
+	if newer("v1.2.3", 1, next) || newer(old, 1, testManifest("v1.2.4", 13)) {
+		t.Fatal("update crossed release channels")
+	}
+	if newer("v1.2.3", 1, testManifest("v1.2.2", 100)) || !newer("v1.2.3", 1, testManifest("v1.3.0", 2)) {
+		t.Fatal("stable semantic version ordering failed")
+	}
+}
+
+func TestVerifyFilesRejectsChangedPackage(t *testing.T) {
+	seed := sha256.Sum256([]byte("KyberVault update test key"))
+	private, err := mldsa.NewPrivateKey(mldsa.MLDSA65(), seed[:])
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := testManifest("v1.2.3", 42)
+	payload := []byte("safe package")
+	h := sha256.Sum256(payload)
+	m.Assets[0].Size = int64(len(payload))
+	m.Assets[0].SHA256 = hex.EncodeToString(h[:])
+	dir := t.TempDir()
+	raw, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signed, err := private.SignDeterministic(raw, &mldsa.Options{Context: signContext})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sig := []byte(base64.StdEncoding.EncodeToString(signed))
+	if err := os.WriteFile(filepath.Join(dir, ManifestName), raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, SignatureName), sig, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, m.Assets[0].Name)
+	if err := os.WriteFile(path, payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	verify := func(raw, sig []byte) (Manifest, error) {
+		return verifyWithKey(raw, sig, private.PublicKey().Bytes())
+	}
+	if _, _, err := verifyFiles(dir, "windows-amd64", verify); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("evil package"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := verifyFiles(dir, "windows-amd64", verify); err == nil {
+		t.Fatal("tampered package accepted")
+	}
+}
+
+func TestExtractPackageRejectsTraversalAndLinks(t *testing.T) {
+	for _, header := range []tar.Header{
+		{Name: "KyberVault.app/../outside", Typeflag: tar.TypeReg, Size: 1},
+		{Name: "KyberVault.app/Contents/escape", Typeflag: tar.TypeSymlink, Linkname: "/etc/passwd"},
+	} {
+		t.Run(header.Name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "update.tar.gz")
+			file, err := os.Create(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gzipWriter := gzip.NewWriter(file)
+			writer := tar.NewWriter(gzipWriter)
+			if err := writer.WriteHeader(&header); err != nil {
+				t.Fatal(err)
+			}
+			if header.Size == 1 {
+				writer.Write([]byte("x"))
+			}
+			writer.Close()
+			gzipWriter.Close()
+			file.Close()
+			if _, err := extractPackage(path, t.TempDir(), "KyberVault.app"); err == nil {
+				t.Fatal("unsafe archive entry accepted")
+			}
+		})
+	}
+}

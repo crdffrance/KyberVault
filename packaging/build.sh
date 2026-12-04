@@ -32,7 +32,12 @@ cleanup() {
 }
 trap cleanup EXIT
 mkdir -p dist
-linker_flags="-s -w -X main.Version=$tag"
+build_number=${BUILD_NUMBER:-0}
+if [[ ! $build_number =~ ^(0|[1-9][0-9]*)$ ]]; then
+  echo 'BUILD_NUMBER must be a non-negative integer.' >&2
+  exit 1
+fi
+linker_flags="-s -w -X main.Version=$tag -X main.BuildNumber=$build_number"
 export CGO_ENABLED=1
 
 case "$target_os/$target_arch" in

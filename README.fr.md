@@ -2,7 +2,7 @@
 
 [Télécharger depuis GitHub Releases](https://github.com/crdffrance/KyberVault/releases) · [English](README.md) · [État des builds](https://github.com/crdffrance/KyberVault/actions)
 
-KyberVault chiffre des fichiers et des dossiers dans une application de bureau entièrement hors ligne. La première version cible Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64.
+KyberVault chiffre des fichiers et des dossiers localement. La première version cible Windows 11 x64, macOS 15 et ultérieur sur Intel et Apple Silicon, et Ubuntu 24.04 x64. Le chiffrement et le déchiffrement fonctionnent hors ligne ; la recherche de mises à jour contacte GitHub Releases.
 
 ## Télécharger
 
@@ -16,6 +16,12 @@ Ouvrez [GitHub Releases](https://github.com/crdffrance/KyberVault/releases) et c
 | Ubuntu 24.04 x64 | `KyberVault-main-<SHA du commit>-linux-amd64.deb` ou `.tar.gz` |
 
 Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
+
+## Mises à jour automatiques
+
+KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente du même canal : les préversions `main` restent sur `main`, et les versions numérotées restent sur les versions numérotées. Le menu **Mises à jour → Vérifier les mises à jour** permet aussi un contrôle manuel. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
+
+Windows remplace le `.exe` autonome ; macOS remplace `KyberVault.app` après contrôle de la signature du bundle ; Linux met à jour le binaire portable ou passe par `pkexec`/`dpkg` pour un `.deb`. Le dossier d'installation doit être modifiable, ou le système doit autoriser le gestionnaire de paquets. Cette signature de mise à jour est distincte des signatures Apple Developer ID et Windows Authenticode : des alertes du système peuvent subsister. [Configuration de la clé et limites](packaging/README.fr.md#signature-des-mises-à-jour-automatiques)
 
 ## Captures d’écran
 
@@ -35,6 +41,8 @@ Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et 
 
 Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. Un lot peut contenir des fichiers et des dossiers. Le coffre préserve l’arborescence et les dossiers vides.
 
+Pendant le chiffrement et le déchiffrement, la zone d'état affiche les données traitées, la progression, le débit et une estimation du temps restant pour la phase de données. Le contrôle final de l'intégrité est affiché séparément, car sa durée ne peut pas être déduite du nombre d'octets.
+
 | Mode | Ce qu’il faut pour ouvrir le coffre | Format |
 |---|---|---|
 | Clé post-quantique (par défaut) | La clé privée age hybride ML-KEM-768 + X25519 | `.tar.age` |
@@ -43,17 +51,17 @@ Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les s�
 
 En mode **Clé post-quantique**, sélectionnez la clé publique du destinataire. Vous pouvez ajouter une autre clé post-quantique de secours conservée hors ligne ; chacune des deux clés privées permet d’ouvrir le coffre. Cochez **Mode Parano** pour exiger en plus sa phrase indépendante. En mode **Phrase secrète**, KyberVault propose d’abord une phrase générée de dix mots ; vous pouvez la remplacer par la vôtre et la confirmer.
 
-**Masquer la taille du coffre** ajoute un remplissage de zéros authentifié dans le flux chiffré. Les petits coffres sont arrondis par 64 Kio, les moyens par 1 Mio et les grands par 16 Mio. La taille approximative reste visible et cette option augmente l’espace utilisé.
+**Arrondir la taille du coffre** ajoute un remplissage de zéros authentifié dans le flux chiffré. Les petits coffres sont arrondis par 64 Kio, les moyens par 1 Mio et les grands par 16 Mio. La taille approximative reste visible et cette option augmente l’espace utilisé.
 
-Les coffres protégés par une phrase seule n'utilisent pas le mécanisme de clé publique post-quantique. Leur résistance aux essais dépend de cette phrase ; préférez une phrase générée. Conservez la sauvegarde de clé privée et sa phrase séparément, puis testez une restauration complète avant de compter sur un coffre. Ne supprimez jamais les originaux avant d'avoir confirmé leur récupération.
+Les coffres protégés par une phrase seule n'utilisent pas le mécanisme de clé publique post-quantique. Leur résistance aux essais dépend de cette phrase ; préférez la phrase générée de dix mots. Une phrase personnelle courte ou réutilisée peut être devinée malgré scrypt. Conservez la sauvegarde de clé privée et sa phrase séparément, puis testez une restauration complète avant de compter sur un coffre. Ne supprimez jamais les originaux avant d'avoir confirmé leur récupération.
 
 Le menu **Clés** permet de créer une clé post-quantique, de sauvegarder l’identité privée dans un fichier age protégé par sa propre phrase et de partager sa clé publique. Vérifiez l’empreinte de la clé publique du destinataire par un canal de confiance. Pour restaurer un coffre Parano depuis une sauvegarde de clé, conservez la phrase du coffre et celle de la sauvegarde séparément.
 
-Pour un coffre partagé, **Clés → Créer une clé de signature** crée une sauvegarde de clé ML-DSA-65 distincte et sa clé publique. **Fichier → Signer un coffre** place un fichier détaché `.sig` à côté d’un coffre existant. Transmettez les deux fichiers et communiquez la clé publique de signature par un canal fiable. Quand le `.sig` est présent, KyberVault exige cette clé publique et vérifie la signature avant de publier les fichiers restaurés. Si vous attendiez une signature mais que le `.sig` manque, arrêtez-vous : le coffre chiffré seul ne permet pas de déduire qu’il avait été signé. La signature identifie le signataire du fichier chiffré ; elle ne chiffre pas le contenu.
+Pour un coffre partagé, **Clés → Créer une clé de signature** crée une sauvegarde de clé ML-DSA-65 distincte et sa clé publique. **Fichier → Signer un coffre** place un fichier détaché `.sig` à côté d’un coffre existant. Transmettez les deux fichiers et communiquez la clé publique de signature par un canal fiable. Quand le `.sig` est présent, KyberVault exige cette clé publique et vérifie la signature avant de publier les fichiers restaurés. L’ouverture d’un coffre non signé demande désormais de confirmer explicitement qu’aucune signature n’est attendue. Si vous attendiez une signature mais que le `.sig` manque, arrêtez-vous : le coffre chiffré seul ne permet pas de déduire qu’il avait été signé. La signature identifie le signataire du fichier chiffré ; elle ne chiffre pas le contenu.
 
 Pour restaurer, ouvrez un coffre seul ou déposez-le dans la même fenêtre. KyberVault vérifie son en-tête, demande les secrets nécessaires et propose un nouveau dossier de destination.
 
-L’interface suit la langue du système au premier lancement. Elle s’affiche en français sur un système francophone et en anglais dans les autres cas. Le menu **Langue / Language** permet de choisir le français ou l’anglais. KyberVault mémorise ce choix pour les prochains lancements.
+L’interface suit la langue du système au premier lancement. Elle s’affiche en français sur un système francophone et en anglais dans les autres cas. Le menu **Langue / Language** permet de choisir le français ou l’anglais. KyberVault mémorise ce choix pour les prochains lancements. Changer de langue conserve la clé de secours et l’arrondi de taille ; les phrases de déchiffrement doivent être ressaisies.
 
 ## Formats
 

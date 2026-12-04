@@ -17,6 +17,20 @@ gh attestation verify KyberVault-*.tar.gz --repo crdffrance/KyberVault
 
 Use the exact downloaded filename rather than the wildcard if multiple archives are in the same directory. On Windows, use `Get-FileHash FILE -Algorithm SHA256` in PowerShell. [GitHub's attestation guide](https://docs.github.com/en/actions/how-tos/secure-your-work/use-artifact-attestations/use-artifact-attestations) explains what the verification proves.
 
+## Automatic update signing
+
+The updater pins an ML-DSA-65 public key in the application. CI signs `update-manifest.json` with the matching private key and publishes `update-manifest.sig` beside the packages. The manifest binds the release tag, build generation, platform package names, byte lengths and SHA-256 digests. The GUI checks it before downloading and a separate installer checks it again immediately before installation. Unsigned or incorrectly signed releases are never installed by the updater. This signature authenticates update metadata; it is not Authenticode, Apple Developer ID signing or notarization.
+
+The private key generated for this repository is in the local, Git-ignored `.secrets/update-signing-seed.b64` file. Back it up securely off this computer. The repository owner must configure the GitHub Actions repository secret once:
+
+```sh
+gh secret set UPDATE_SIGNING_SEED < .secrets/update-signing-seed.b64
+```
+
+The publishing workflows continue to publish packages if this secret is absent, but omit update metadata; those releases cannot be installed automatically. A wrong signing key fails the publishing job before the release is created. Do not commit the private key or paste it into a workflow or issue. If it is lost, the pinned public key must be changed in a new application build; older installations cannot trust the replacement key automatically. For a key compromise, stop publishing signed updates and distribute a new trusted build out of band.
+
+Development and numbered releases are separate update channels. The app checks at startup and through **Updates → Check for updates**, and installs only after confirmation. A user-writable installation is needed for Windows and the portable Linux archive; Debian installation requires `pkexec` and system permission. On macOS, the app must run from a writable `KyberVault.app` bundle. Gatekeeper can still block an ad-hoc signed, unnotarized update.
+
 ## Opening on macOS
 
 After verification, extract the archive that matches your Mac (`arm64` for Apple Silicon; `amd64` for Intel) and move `KyberVault.app` to Applications. When Gatekeeper blocks it, try opening it once, then use **System Settings → Privacy & Security → Open Anyway** if you have verified and trust this exact release. This is a per-app override offered by macOS, and it may be unavailable under a managed Mac's policy. Do not disable Gatekeeper globally or remove the quarantine attribute. [Apple's instructions](https://support.apple.com/en-us/102445)
