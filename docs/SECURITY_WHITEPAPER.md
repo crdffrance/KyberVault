@@ -1,6 +1,6 @@
 # CRDF KyberVault security white paper
 
-**Status:** alpha software. **Last source review:** 5 December 2026, source commit `a891fc5411dbbbe05948e0c59b4dfc37ae58a795`. [Français](SECURITY_WHITEPAPER.fr.md) · [Security policy](../SECURITY.md) · [Test matrix](TESTING.md)
+**Status:** beta software. **Last source review:** 5 December 2026, source commit `a891fc5411dbbbe05948e0c59b4dfc37ae58a795`. [Français](SECURITY_WHITEPAPER.fr.md) · [Security policy](../SECURITY.md) · [Test matrix](TESTING.md)
 
 This document describes the security properties KyberVault is designed to provide, the boundaries of those properties, and the evidence available so far. It is not a certification or a claim that the software is perfectly secure. The cited review inspected source; an independent external cryptographic audit has not been performed.
 

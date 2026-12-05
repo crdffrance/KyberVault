@@ -6,22 +6,22 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-The latest numbered alpha is [v0.1.1-alpha.5](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.5). It adds Settings for language, appearance, and startup update checks to the previous compression, split-vault, error-correction, keyfile, and passphrase features. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+The first beta is [v0.1.1-beta.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.1). It includes the [security hardening review](docs/SECURITY_REVIEW_2026-12-05.md), secret-lifetime improvements, and verified-update installer hardening. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-This alpha remains on the alpha update channel; a numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
+Beta releases remain on the numbered update channel; they do not automatically switch to `main` development builds. **Install this first beta manually if you are running v0.1.1-alpha.5:** that older updater does not recognize beta tags. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
 
-| System | `v0.1.1-alpha.5` asset |
+| System | `v0.1.1-beta.1` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-alpha.5-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.5-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.5-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.5-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-beta.1-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-beta.1-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-beta.1-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-beta.1-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
 ## Automatic updates
 
-By default, CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases update to newer alpha releases or a newer stable release, and stable releases update to newer stable releases. Turn off **Settings → Check when the app opens** to disable the startup network check. You can still check manually with **Updates** in the window header or **Updates → Check for updates** in the menu bar. On macOS, the menu bar is at the top of the screen, outside the app window. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
+By default, CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases can advance to alpha, beta or stable releases, beta releases advance to newer beta or stable releases, and stable releases update only to newer stable releases. Turn off **Settings → Check when the app opens** to disable the startup network check. You can still check manually with **Updates** in the window header or **Updates → Check for updates** in the menu bar. On macOS, the menu bar is at the top of the screen, outside the app window. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
 
 Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and verifies its bundle signature; Linux updates a portable binary or invokes the system's `pkexec`/`dpkg` flow for a `.deb` installation. For Debian packages, the privileged installer first verifies a root-private copy of the signed package bytes, then passes that copy to `dpkg`. The installation location must be writable, or the system must grant the required package-manager permission. The update signature is independent of Apple Developer ID and Windows Authenticode, so operating-system trust warnings can still appear. [Updater key setup and limitations](packaging/README.md#automatic-update-signing)
 

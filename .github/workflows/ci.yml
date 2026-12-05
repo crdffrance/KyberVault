@@ -41,7 +41,7 @@ jobs:
   native:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
     strategy:
@@ -106,7 +106,8 @@ jobs:
       - name: Test with the race detector
         if: runner.os == 'Linux'
         shell: bash
-        run: go test -mod=readonly -race -count=1 ./...
+        # The production scrypt work factor makes the complete suite slow under -race.
+        run: go test -mod=readonly -race -count=1 -timeout=20m ./...
 
       - name: Build native package
         shell: bash
@@ -175,10 +176,14 @@ jobs:
         env:
           VERSION_TAG: ${{ inputs.version || format('main-{0}', github.sha) }}
         run: |
-          if [[ $VERSION_TAG == v*-alpha.* ]]; then
+          if [[ $VERSION_TAG == v*-alpha.* || $VERSION_TAG == v*-beta.* ]]; then
             package_version=$(dpkg-deb -f dist/*.deb Version)
             stable_version=${VERSION_TAG#v}
-            stable_version=${stable_version%-alpha.*}
+            stable_version=${stable_version%-*}
+            stage=${VERSION_TAG##*-}
+            sequence=${stage##*.}
+            stage=${stage%%.*}
+            test "$package_version" = "$stable_version~${stage}${sequence}"
             dpkg --compare-versions "$package_version" lt "$stable_version"
           fi
           dpkg-deb -x dist/*.deb "$RUNNER_TEMP/deb-smoke"
@@ -195,14 +200,15 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      - name: Preflight native alpha packaging
+      - name: Preflight native beta packaging
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          bash packaging/build.sh v0.1.1-alpha.1
+          bash packaging/build.sh v0.1.1-beta.1
           if [[ $RUNNER_OS == Linux ]]; then
-            package_version=$(dpkg-deb -f dist/KyberVault-v0.1.1-alpha.1-linux-amd64.deb Version)
-            test "$package_version" = 0.1.1~alpha1
+            package_version=$(dpkg-deb -f dist/KyberVault-v0.1.1-beta.1-linux-amd64.deb Version)
+            test "$package_version" = 0.1.1~beta1
+            dpkg --compare-versions 0.1.1~alpha5 lt "$package_version"
             dpkg --compare-versions "$package_version" lt 0.1.1
           fi
 

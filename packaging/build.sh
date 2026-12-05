@@ -1,21 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-tag=${1:?usage: bash packaging/build.sh vX.Y.Z, vX.Y.Z-alpha.N or main-<commit-sha>}
+tag=${1:?usage: bash packaging/build.sh vX.Y.Z, vX.Y.Z-alpha.N, vX.Y.Z-beta.N or main-<commit-sha>}
 if [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
   version=${tag#v}
   debian_version=$version
-elif [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)$ ]]; then
+elif [[ $tag =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-(alpha|beta)\.([1-9][0-9]*)$ ]]; then
+  stage=${BASH_REMATCH[4]}
+  sequence=${BASH_REMATCH[5]}
   version=${tag#v}
-  version=${version%-alpha.*}
-  debian_version="$version~alpha${tag##*.}"
+  version=${version%-*}
+  debian_version="$version~${stage}${sequence}"
 elif [[ $tag =~ ^main-[0-9a-f]{40}$ ]]; then
   # Native package metadata requires a numeric version; the full commit remains
   # in the filename and in the application's displayed version.
   version=0.0.0
   debian_version=$version
 else
-  echo 'Expected vX.Y.Z, vX.Y.Z-alpha.N or main-<40 lowercase hex commit SHA>.' >&2
+  echo 'Expected vX.Y.Z, vX.Y.Z-alpha.N, vX.Y.Z-beta.N or main-<40 lowercase hex commit SHA>.' >&2
   exit 1
 fi
 

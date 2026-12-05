@@ -45,6 +45,7 @@ var (
 	mainTag   = regexp.MustCompile(`^main-[0-9a-f]{40}$`)
 	stableTag = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
 	alphaTag  = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)$`)
+	betaTag   = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.([1-9][0-9]*)$`)
 	sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
@@ -146,6 +147,9 @@ func channel(version string) string {
 	if alphaTag.MatchString(version) {
 		return "alpha"
 	}
+	if betaTag.MatchString(version) {
+		return "beta"
+	}
 	if stableTag.MatchString(version) {
 		return "stable"
 	}
@@ -153,22 +157,27 @@ func channel(version string) string {
 }
 
 type releaseVersion struct {
-	parts   [3]uint64
-	alpha   uint64
-	isAlpha bool
+	parts    [3]uint64
+	stage    uint8 // alpha < beta < stable for the same numeric version.
+	sequence uint64
 }
 
 func parseReleaseVersion(tag string) (releaseVersion, error) {
-	var result releaseVersion
-	if channel(tag) != "alpha" && channel(tag) != "stable" {
+	result := releaseVersion{stage: 2}
+	if channel(tag) != "alpha" && channel(tag) != "beta" && channel(tag) != "stable" {
 		return result, errors.New("invalid version")
 	}
 	name := strings.TrimPrefix(tag, "v")
-	if core, sequence, ok := strings.Cut(name, "-alpha."); ok {
+	if core, prerelease, ok := strings.Cut(name, "-"); ok {
 		name = core
-		result.isAlpha = true
+		kind, sequence, _ := strings.Cut(prerelease, ".")
+		if kind == "alpha" {
+			result.stage = 0
+		} else {
+			result.stage = 1
+		}
 		var err error
-		result.alpha, err = strconv.ParseUint(sequence, 10, 64)
+		result.sequence, err = strconv.ParseUint(sequence, 10, 64)
 		if err != nil {
 			return releaseVersion{}, err
 		}
@@ -194,10 +203,10 @@ func laterRelease(candidate, current string) bool {
 			return next.parts[i] > old.parts[i]
 		}
 	}
-	if next.isAlpha != old.isAlpha {
-		return !next.isAlpha
+	if next.stage != old.stage {
+		return next.stage > old.stage
 	}
-	return next.isAlpha && next.alpha > old.alpha
+	return next.stage != 2 && next.sequence > old.sequence
 }
 
 func newer(current string, build uint64, candidate Manifest) bool {
@@ -205,7 +214,12 @@ func newer(current string, build uint64, candidate Manifest) bool {
 	case "main":
 		return mainTag.MatchString(candidate.Tag) && candidate.Generation > build
 	case "alpha":
-		if channel(candidate.Tag) != "alpha" && channel(candidate.Tag) != "stable" {
+		if channel(candidate.Tag) != "alpha" && channel(candidate.Tag) != "beta" && channel(candidate.Tag) != "stable" {
+			return false
+		}
+		return laterRelease(candidate.Tag, current)
+	case "beta":
+		if channel(candidate.Tag) != "beta" && channel(candidate.Tag) != "stable" {
 			return false
 		}
 		return laterRelease(candidate.Tag, current)
@@ -291,7 +305,9 @@ func releaseMatchesChannel(installed string, r release) bool {
 	case "main":
 		return r.Prerelease && channel(r.Tag) == "main"
 	case "alpha":
-		return (r.Prerelease && channel(r.Tag) == "alpha") || (!r.Prerelease && channel(r.Tag) == "stable")
+		return (r.Prerelease && (channel(r.Tag) == "alpha" || channel(r.Tag) == "beta")) || (!r.Prerelease && channel(r.Tag) == "stable")
+	case "beta":
+		return (r.Prerelease && channel(r.Tag) == "beta") || (!r.Prerelease && channel(r.Tag) == "stable")
 	case "stable":
 		return !r.Prerelease && channel(r.Tag) == "stable"
 	}
