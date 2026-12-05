@@ -36,6 +36,7 @@ func main() {
 	updateTarget := flag.String("update-target", "", "installed executable or application")
 	updatePlatform := flag.String("update-platform", "", "update package platform")
 	updateTag := flag.String("update-tag", "", "update release tag")
+	updateChannel := flag.String("update-channel", "", "selected update channel")
 	flag.Parse()
 	if *version {
 		fmt.Printf("CRDF KyberVault %s\n", Version)
@@ -44,7 +45,7 @@ func main() {
 	if *applyUpdate {
 		build, _ := strconv.ParseUint(BuildNumber, 10, 64)
 		time.Sleep(2 * time.Second)
-		if err := update.Apply(*updateDir, *updateTarget, *updatePlatform, *updateTag, Version, build); err != nil {
+		if err := update.ApplyForChannel(*updateDir, *updateTarget, *updatePlatform, *updateTag, Version, build, *updateChannel); err != nil {
 			fmt.Fprintln(os.Stderr, "CRDF KyberVault update failed:", err)
 			os.Exit(1)
 		}

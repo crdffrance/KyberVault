@@ -6,22 +6,22 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-The first beta is [v0.1.1-beta.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.1). It includes the [security hardening review](docs/SECURITY_REVIEW_2026-12-05.md), secret-lifetime improvements, and verified-update installer hardening. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+The current beta is [v0.1.1-beta.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.2). It includes selectable update channels, the [security hardening review](docs/SECURITY_REVIEW_2026-12-05.md), secret-lifetime improvements, and verified-update installer hardening. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-Beta releases remain on the numbered update channel; they do not automatically switch to `main` development builds. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.1-beta.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.1). The old alpha.5 updater cannot recognize beta tags directly. Manual installation of beta.1 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
+Beta releases remain on the numbered update channel; they do not automatically switch to `main` development builds. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.1-beta.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.2). The old alpha.5 updater cannot recognize beta tags directly. Manual installation of beta.2 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
 
-| System | `v0.1.1-beta.1` asset |
+| System | `v0.1.1-beta.2` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-beta.1-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-beta.1-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-beta.1-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-beta.1-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-beta.2-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-beta.2-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-beta.2-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-beta.2-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
 ## Automatic updates
 
-By default, CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases can advance to alpha, beta or stable releases, beta releases advance to newer beta or stable releases, and stable releases update only to newer stable releases. Turn off **Settings → Check when the app opens** to disable the startup network check. You can still check manually with **Updates** in the window header or **Updates → Check for updates** in the menu bar. On macOS, the menu bar is at the top of the screen, outside the app window. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
+By default, CRDF KyberVault checks GitHub Releases after startup. **Settings → Channel** lets numbered releases choose Stable (stable only), Beta (beta and stable), or Alpha (alpha, beta and stable). The initial choice matches the installed release. Only versions newer than the installed version are offered; selecting Alpha cannot roll back a beta or stable build. Development `main` builds stay on their own channel and require manual installation to switch to or from a numbered release. Turn off **Settings → Check when the app opens** to disable the startup network check. You can still check manually with **Updates** in the window header or **Updates → Check for updates** in the menu bar. On macOS, the menu bar is at the top of the screen, outside the app window. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
 
 Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and verifies its bundle signature; Linux updates a portable binary or invokes the system's `pkexec`/`dpkg` flow for a `.deb` installation. For Debian packages, the privileged installer first verifies a root-private copy of the signed package bytes, then passes that copy to `dpkg`. The installation location must be writable, or the system must grant the required package-manager permission. The update signature is independent of Apple Developer ID and Windows Authenticode, so operating-system trust warnings can still appear. [Updater key setup and limitations](packaging/README.md#automatic-update-signing)
 
@@ -29,15 +29,15 @@ If an older build shows **`update check failed: release list exceeds its size li
 
 ## Screenshots
 
-These captures are rendered from the current `main` interface with sample files and a sample key. Their `dev` label identifies the source build; a packaged release displays its own version tag.
+These captures are rendered from the current interface with sample files, a sample key, and a `v0.1.1-beta.2` version label. The packaged release displays its own build number too.
 
 **One workspace for files, folders, and encrypted archives.**
 
 ![CRDF KyberVault welcome screen with the version, Updates, Settings and About buttons, and file and folder selection](docs/screenshots/home-en.png)
 
-**Settings let you choose the interface language and appearance, and control startup update checks.**
+**Settings let you choose the interface language, appearance, and signed update channel, and control startup checks.**
 
-![CRDF KyberVault Settings dialog with language, appearance and the default-enabled startup update checkbox](docs/screenshots/settings-en.png)
+![CRDF KyberVault Settings dialog with language, appearance, Beta update channel and the default-enabled startup update checkbox](docs/screenshots/settings-en.png)
 
 **Post-quantum encryption with the optional Parano cascade and archive options.**
 
@@ -59,7 +59,7 @@ These captures are rendered from the current `main` interface with sample files 
 
 Drop files and folders into the window or select them with the file pickers. CRDF KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. Archive creation is automatic: files, folders, and binary executables are combined into one encrypted vault without a separate archive switch. The vault preserves the directory structure and empty folders. On Unix systems, restored executables retain an owner-only execute permission. Symlinks and special files are not included.
 
-With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, `report.pdf.tar.age.pgp` in Parano mode, or `report.pdf.tar.age.pgp.ascon` in Ultra Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header; click **About** there for the full version and build number. The same dialog is available from **Help → About KyberVault** in the menu bar. Open **Settings** in the header or **Settings → Preferences** in the menu bar to choose English or French, follow the system light/dark appearance or override it, and control the startup update check. Changes are saved for the next launch.
+With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, `report.pdf.tar.age.pgp` in Parano mode, or `report.pdf.tar.age.pgp.ascon` in Ultra Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header; click **About** there for the full version and build number. The same dialog is available from **Help → About KyberVault** in the menu bar. Open **Settings** in the header or **Settings → Preferences** in the menu bar to choose English or French, follow the system light/dark appearance or override it, choose the signed update channel, and control the startup update check. Changes are saved for the next launch.
 
 During encryption, decryption, and generation of recovery data, the status area shows processed data, progress, transfer speed and an estimated time left. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
 

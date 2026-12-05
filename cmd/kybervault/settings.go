@@ -6,6 +6,7 @@ import (
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
+	"github.com/crdffrance/KyberVault/internal/update"
 )
 
 type appearance string
@@ -16,6 +17,7 @@ const (
 	appearanceDark          appearance = "dark"
 	appearancePreference               = "interface-appearance"
 	startupUpdatePreference            = "check-updates-on-startup"
+	updateChannelPreference            = "update-channel"
 )
 
 func preferredAppearance(prefs fyne.Preferences) appearance {
@@ -34,13 +36,24 @@ func checkUpdatesOnStartup(prefs fyne.Preferences) bool {
 	return prefs == nil || prefs.BoolWithFallback(startupUpdatePreference, true)
 }
 
+func preferredUpdateChannel(prefs fyne.Preferences) string {
+	if prefs != nil {
+		return update.EffectiveChannel(Version, prefs.String(updateChannelPreference))
+	}
+	return update.EffectiveChannel(Version, "")
+}
+
 type settingsForm struct {
 	language   *widget.Select
 	appearance *widget.Select
 	updates    *widget.Check
+	channel    *widget.Select
 	systemName string
 	lightName  string
 	darkName   string
+	stableName string
+	betaName   string
+	alphaName  string
 	content    fyne.CanvasObject
 }
 
@@ -49,6 +62,9 @@ func (d *desktop) newSettingsForm() *settingsForm {
 		systemName: d.t("Suivre le système", "Follow system"),
 		lightName:  d.t("Clair", "Light"),
 		darkName:   d.t("Sombre", "Dark"),
+		stableName: d.t("Stable", "Stable"),
+		betaName:   d.t("Bêta", "Beta"),
+		alphaName:  d.t("Alpha", "Alpha"),
 	}
 	f.language = widget.NewSelect([]string{"English", "Français"}, nil)
 	if d.language == french {
@@ -67,9 +83,26 @@ func (d *desktop) newSettingsForm() *settingsForm {
 	}
 	f.updates = widget.NewCheck(d.t("Vérifier au démarrage", "Check when the app opens"), nil)
 	f.updates.SetChecked(checkUpdatesOnStartup(d.preferences))
+	f.channel = widget.NewSelect([]string{f.stableName, f.betaName, f.alphaName}, nil)
+	switch preferredUpdateChannel(d.preferences) {
+	case "stable":
+		f.channel.SetSelected(f.stableName)
+	case "beta":
+		f.channel.SetSelected(f.betaName)
+	case "alpha":
+		f.channel.SetSelected(f.alphaName)
+	case "main":
+		f.channel.Options = []string{d.t("Développement (main)", "Development (main)")}
+		f.channel.SetSelected(f.channel.Options[0])
+		f.channel.Disable()
+	default:
+		f.channel.Options = []string{d.t("Non disponible", "Unavailable")}
+		f.channel.SetSelected(f.channel.Options[0])
+		f.channel.Disable()
+	}
 	updateHint := wrappingLabel(d.t(
-		"La vérification contacte GitHub Releases. Une installation demande toujours votre accord et un paquet signé valide.",
-		"The check contacts GitHub Releases. Installation always requires your consent and a valid signed package.",
+		"Bêta inclut Stable ; Alpha inclut Bêta et Stable. Seules les versions plus récentes et signées sont proposées. Le passage vers ou depuis Développement demande une installation manuelle.",
+		"Beta includes Stable; Alpha includes Beta and Stable. Only newer signed versions are offered. Switching to or from Development requires manual installation.",
 	))
 	updateHint.Importance = widget.LowImportance
 	interfaceForm := widget.NewForm(
@@ -81,6 +114,7 @@ func (d *desktop) newSettingsForm() *settingsForm {
 		interfaceForm,
 		widget.NewSeparator(),
 		widget.NewLabelWithStyle(d.t("Mises à jour", "Updates"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
+		widget.NewForm(widget.NewFormItem(d.t("Canal", "Channel"), f.channel)),
 		f.updates,
 		updateHint,
 	)
@@ -98,6 +132,16 @@ func (f *settingsForm) save(d *desktop) {
 	if d.preferences != nil {
 		d.preferences.SetBool(startupUpdatePreference, f.updates.Checked)
 		d.preferences.SetString(appearancePreference, string(selectedAppearance))
+		if channel := update.EffectiveChannel(Version, ""); channel != "" && channel != "main" {
+			switch f.channel.Selected {
+			case f.stableName:
+				d.preferences.SetString(updateChannelPreference, "stable")
+			case f.betaName:
+				d.preferences.SetString(updateChannelPreference, "beta")
+			case f.alphaName:
+				d.preferences.SetString(updateChannelPreference, "alpha")
+			}
+		}
 	}
 	fyne.CurrentApp().Settings().SetTheme(vaultTheme{Theme: theme.DefaultTheme(), appearance: selectedAppearance})
 	if f.language.Selected == "Français" {
@@ -115,7 +159,7 @@ func (d *desktop) newSettingsDialog() (*dialog.ConfirmDialog, *settingsForm) {
 				f.save(d)
 			}
 		}, d.window)
-	popup.Resize(fyne.NewSize(460, 315))
+	popup.Resize(fyne.NewSize(500, 385))
 	return popup, f
 }
 

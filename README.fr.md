@@ -6,22 +6,22 @@ CRDF KyberVault chiffre des fichiers et des dossiers localement. La première ve
 
 ## Télécharger
 
-La première bêta est [v0.1.1-beta.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.1). Elle inclut la [revue de sécurité](docs/SECURITY_REVIEW_2026-12-05.fr.md), une réduction de la durée de vie des secrets et un installateur de mises à jour renforcé. Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie aussi une préversion de développement avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
+La bêta actuelle est [v0.1.1-beta.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.2). Elle inclut le choix du canal de mise à jour, la [revue de sécurité](docs/SECURITY_REVIEW_2026-12-05.fr.md), une réduction de la durée de vie des secrets et un installateur de mises à jour renforcé. Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie aussi une préversion de développement avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
 
-Les bêtas restent sur le canal de mises à jour numérotées et ne passent pas automatiquement sur les builds de développement `main`. **Si vous utilisez v0.1.1-alpha.5, cliquez deux fois sur Mises à jour :** installez la [version relais signée v0.1.1-alpha.6](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), redémarrez, puis installez [v0.1.1-beta.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.1). L’ancien vérificateur alpha.5 ne reconnaît pas directement les tags bêta. L’installation manuelle de la bêta reste possible. Les tags protégés `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N` et `vX.Y.Z` publient respectivement les versions alpha, bêta et stables.
+Les bêtas restent sur le canal de mises à jour numérotées et ne passent pas automatiquement sur les builds de développement `main`. **Si vous utilisez v0.1.1-alpha.5, cliquez deux fois sur Mises à jour :** installez la [version relais signée v0.1.1-alpha.6](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), redémarrez, puis installez [v0.1.1-beta.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.2). L’ancien vérificateur alpha.5 ne reconnaît pas directement les tags bêta. L’installation manuelle de la bêta reste possible. Les tags protégés `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N` et `vX.Y.Z` publient respectivement les versions alpha, bêta et stables.
 
-| Système | Fichier `v0.1.1-beta.1` |
+| Système | Fichier `v0.1.1-beta.2` |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-beta.1-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-beta.1-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-beta.1-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-beta.1-linux-amd64.deb` ou `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-beta.2-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-beta.2-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-beta.2-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-beta.2-linux-amd64.deb` ou `.tar.gz` |
 
 Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
 
 ## Mises à jour automatiques
 
-Par défaut, CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente de son canal : les préversions `main` restent sur `main`, les alphas peuvent passer à une alpha, bêta ou version stable plus récente, les bêtas passent à une bêta ou version stable plus récente, et les versions stables restent sur les versions stables. Décochez **Réglages → Vérifier au démarrage** pour désactiver cette connexion au lancement. La recherche manuelle reste disponible via **Mises à jour** dans l’en-tête ou **Mises à jour → Vérifier les mises à jour** dans la barre de menus. Sous macOS, cette barre se trouve tout en haut de l’écran, hors de la fenêtre. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
+Par défaut, CRDF KyberVault consulte GitHub Releases après le démarrage. **Réglages → Canal** permet de choisir Stable (versions stables), Bêta (bêtas et stables) ou Alpha (alphas, bêtas et stables) pour les versions numérotées. Le choix initial correspond à la version installée. Seules les versions strictement plus récentes sont proposées ; sélectionner Alpha ne permet pas de revenir en arrière depuis une bêta ou une version stable. Les builds de développement `main` gardent leur canal distinct ; passer vers ou depuis une version numérotée demande une installation manuelle. Décochez **Réglages → Vérifier au démarrage** pour désactiver cette connexion au lancement. La recherche manuelle reste disponible via **Mises à jour** dans l’en-tête ou **Mises à jour → Vérifier les mises à jour** dans la barre de menus. Sous macOS, cette barre se trouve tout en haut de l’écran, hors de la fenêtre. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
 
 Windows remplace le `.exe` autonome ; macOS remplace `KyberVault.app` après contrôle de la signature du bundle ; Linux met à jour le binaire portable ou passe par `pkexec`/`dpkg` pour un `.deb`. Pour Debian, le processus privilégié vérifie d'abord une copie privée appartenant à root, puis remet cette copie à `dpkg`. Le dossier d'installation doit être modifiable, ou le système doit autoriser le gestionnaire de paquets. Cette signature de mise à jour est distincte des signatures Apple Developer ID et Windows Authenticode : des alertes du système peuvent subsister. [Configuration de la clé et limites](packaging/README.fr.md#signature-des-mises-à-jour-automatiques)
 
@@ -29,15 +29,15 @@ Si une ancienne version affiche **`update check failed: release list exceeds its
 
 ## Captures d’écran
 
-Ces captures représentent l’interface actuelle de `main` avec des fichiers et une clé d’exemple. La mention `dev` désigne le build depuis les sources ; un paquet publié affiche son véritable tag de version.
+Ces captures représentent l’interface actuelle avec des fichiers, une clé d’exemple et le libellé de version `v0.1.1-beta.2`. Le paquet publié affiche aussi son numéro de build.
 
 **Un seul espace pour les fichiers, les dossiers et les coffres.**
 
 ![Accueil de CRDF KyberVault avec la version, les boutons Mises à jour, Réglages et À propos, et la sélection de fichiers et dossiers](docs/screenshots/home-fr.png)
 
-**Les réglages permettent de choisir la langue, l’apparence et la recherche des mises à jour au démarrage.**
+**Les réglages permettent de choisir la langue, l’apparence, le canal de mise à jour signé et la recherche au démarrage.**
 
-![Réglages de CRDF KyberVault avec la langue, l’apparence et la vérification au démarrage cochée par défaut](docs/screenshots/settings-fr.png)
+![Réglages de CRDF KyberVault avec la langue, l’apparence, le canal Bêta et la vérification au démarrage cochée par défaut](docs/screenshots/settings-fr.png)
 
 **Chiffrement post-quantique avec la cascade Parano et les options d’archive.**
 
@@ -59,7 +59,7 @@ Ces captures représentent l’interface actuelle de `main` avec des fichiers et
 
 Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. CRDF KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. L’archive est automatique : fichiers, dossiers et exécutables binaires sont réunis dans un seul coffre sans case supplémentaire. Le coffre préserve l’arborescence et les dossiers vides. Sur les systèmes Unix, les exécutables restaurés conservent le droit d’exécution du propriétaire. Les liens symboliques et fichiers spéciaux ne sont pas inclus.
 
-Avec un seul élément sélectionné, le nom proposé reprend celui du fichier ou du dossier : `rapport.pdf` devient `rapport.pdf.tar.age`, `rapport.pdf.tar.age.pgp` en mode Parano ou `rapport.pdf.tar.age.pgp.ascon` en mode Ultra Parano. Pour plusieurs éléments, le nom proposé est `Archive`. La destination reste modifiable avant chiffrement. La version actuelle apparaît dans l’en-tête ; cliquez sur **À propos** pour voir la version complète et le numéro de build. La même fenêtre est accessible depuis **Aide → À propos de KyberVault** dans la barre de menus. Ouvrez **Réglages** dans l’en-tête ou **Réglages → Préférences** dans le menu pour choisir la langue, suivre l’apparence claire/sombre du système ou la remplacer, et configurer la recherche au démarrage. Les choix sont conservés au prochain lancement.
+Avec un seul élément sélectionné, le nom proposé reprend celui du fichier ou du dossier : `rapport.pdf` devient `rapport.pdf.tar.age`, `rapport.pdf.tar.age.pgp` en mode Parano ou `rapport.pdf.tar.age.pgp.ascon` en mode Ultra Parano. Pour plusieurs éléments, le nom proposé est `Archive`. La destination reste modifiable avant chiffrement. La version actuelle apparaît dans l’en-tête ; cliquez sur **À propos** pour voir la version complète et le numéro de build. La même fenêtre est accessible depuis **Aide → À propos de KyberVault** dans la barre de menus. Ouvrez **Réglages** dans l’en-tête ou **Réglages → Préférences** dans le menu pour choisir la langue, suivre l’apparence claire/sombre du système ou la remplacer, choisir le canal des mises à jour signées et configurer la recherche au démarrage. Les choix sont conservés au prochain lancement.
 
 Pendant le chiffrement, le déchiffrement et la création des données de correction, la zone d'état affiche les données traitées, la progression, le débit et une estimation du temps restant. Le contrôle final de l'intégrité est affiché séparément, car sa durée ne peut pas être déduite du nombre d'octets.
 
