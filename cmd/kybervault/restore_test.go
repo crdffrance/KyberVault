@@ -45,3 +45,36 @@ func TestUnsignedVaultRequiresExplicitAcknowledgement(t *testing.T) {
 		t.Fatal("signed vault must require signer verification instead")
 	}
 }
+
+func TestRestoreRequestsKeyfileWhenVaultHeaderRequiresIt(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	root := t.TempDir()
+	source := writeSelectionFile(t, filepath.Join(root, "file.txt"), []byte("contents"))
+	keyfile := filepath.Join(root, "factor.kvkey")
+	if err := vault.GenerateKeyFile(t.Context(), keyfile); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(root, "file.tar.age")
+	if err := vault.Encrypt(t.Context(), vault.EncryptRequest{
+		Sources: []string{source}, Destination: archive, Mode: vault.ModePassphrase,
+		Passphrase: "restore keyfile test", KeyFile: keyfile,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	d.restore.useArchive(archive, vault.ModePassphrase)
+	if !d.restore.requiresKeyFile || !d.restore.keyFileBox.Visible() {
+		t.Fatal("restore form did not request the keyfile")
+	}
+	d.restore.passphrase.SetText("restore keyfile test")
+	d.restore.unsignedConfirm.SetChecked(true)
+	if !d.restore.submit.Disabled() {
+		t.Fatal("restore could start without the required keyfile")
+	}
+	d.restore.keyFile = keyfile
+	d.restore.refresh()
+	if d.restore.submit.Disabled() {
+		t.Fatal("restore remained disabled with both factors supplied")
+	}
+}

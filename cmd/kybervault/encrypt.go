@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"fyne.io/fyne/v2"
@@ -47,6 +48,16 @@ type encryptView struct {
 	recoveryState       *widget.Label
 	chooseRecovery      *widget.Button
 	padding             *widget.Check
+	compression         *widget.Check
+	split               *widget.Select
+	recovery            *widget.Check
+	archiveOptions      *widget.Accordion
+	keyFile             string
+	keyFileState        *widget.Label
+	keyFileBox          *fyne.Container
+	chooseKeyFile       *widget.Button
+	createKeyFile       *widget.Button
+	clearKeyFile        *widget.Button
 
 	output           *outputPicker
 	outputState      *widget.Label
@@ -76,6 +87,20 @@ func newEncryptView(d *desktop) *encryptView {
 	e.recoveryState = wrappingLabel("")
 	e.chooseRecovery = widget.NewButton(d.t("Ajouter une clé de secours", "Add a recovery key"), e.showRecoveryDialog)
 	e.padding = widget.NewCheck(d.t("Arrondir la taille du coffre", "Round vault size"), func(bool) { e.refresh() })
+	e.compression = widget.NewCheck(d.t("Compresser avant chiffrement", "Compress before encryption"), func(bool) { e.refresh() })
+	e.split = widget.NewSelect([]string{d.t("Un seul fichier", "One file"), "1 GiB", "4 GiB"}, func(string) { e.refresh() })
+	e.split.Selected = d.t("Un seul fichier", "One file")
+	e.recovery = widget.NewCheck(d.t("Correction d’erreurs (~6 % de données en plus)", "Error correction (~6% more data)"), func(enabled bool) {
+		if enabled && e.splitSize() == 0 {
+			e.split.SetSelected("1 GiB")
+		}
+		e.refresh()
+	})
+	e.archiveOptions = widget.NewAccordion(widget.NewAccordionItem(d.t("Options d’archive", "Archive options"), container.NewVBox(
+		e.padding, e.compression,
+		container.NewBorder(nil, nil, widget.NewLabel(d.t("Parties", "Parts")), nil, e.split),
+		e.recovery,
+	)))
 	e.parano = widget.NewCheck(d.t("Mode Parano", "Parano mode"), func(enabled bool) {
 		if enabled == (e.mode == vault.ModeParano) {
 			return
@@ -102,6 +127,19 @@ func newEncryptView(d *desktop) *encryptView {
 	ultraRow := container.NewBorder(nil, nil, e.ultra, nil, wrappingLabel(d.t("Trois familles de chiffrement en cascade.", "Three cipher families in a cascade.")))
 	e.keyControls = container.NewVBox(keyRow, recoveryRow)
 	e.modeControls = container.NewVBox(paranoRow, ultraRow)
+	e.keyFileState = pathLabel("")
+	e.chooseKeyFile = widget.NewButton(d.t("Choisir", "Choose"), func() {
+		d.pickFile(d.t("Choisir un fichier-clé", "Choose a keyfile"), func(path string) {
+			e.keyFile = path
+			e.refresh()
+		})
+	})
+	e.createKeyFile = widget.NewButton(d.t("Créer", "Create"), func() { d.showKeyFileDialog() })
+	e.clearKeyFile = widget.NewButton(d.t("Retirer", "Remove"), func() {
+		e.keyFile = ""
+		e.refresh()
+	})
+	e.keyFileBox = container.NewBorder(nil, nil, widget.NewLabel(d.t("Fichier-clé optionnel", "Optional keyfile")), container.NewHBox(e.chooseKeyFile, e.createKeyFile, e.clearKeyFile), e.keyFileState)
 
 	e.output = newOutputPicker(d, d.t("Nom du coffre", "Vault name"), d.t("Coffre", "Vault"), e.refresh)
 	e.outputState = pathLabel("")
@@ -111,7 +149,7 @@ func newEncryptView(d *desktop) *encryptView {
 		"Archive automatique : fichiers, dossiers et binaires sont réunis dans un seul coffre.",
 		"Automatic archive: files, folders and binaries are combined in one vault.",
 	))
-	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, e.modeControls, e.padding, archiveNote, widget.NewSeparator(), outputRow)))
+	e.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(protectionRow, e.keyControls, e.keyFileBox, e.modeControls, e.archiveOptions, archiveNote, widget.NewSeparator(), outputRow)))
 
 	e.submit = widget.NewButton(d.t("Chiffrer", "Encrypt"), e.submitEncrypt)
 	e.submit.Importance = widget.HighImportance
@@ -460,13 +498,35 @@ func (e *encryptView) setOutputPath(path string) {
 	e.refresh()
 }
 
+func (e *encryptView) splitSize() int64 {
+	switch e.split.Selected {
+	case "1 GiB":
+		return 1 << 30
+	case "4 GiB":
+		return 4 << 30
+	default:
+		return 0
+	}
+}
+
 func (e *encryptView) refresh() {
 	d := e.desktop
 	busy := d.job != nil
 	keyMode := !e.passphraseOnly
 	setVisible(e.keyControls, keyMode)
+	setVisible(e.keyFileBox, !keyMode)
 	setEnabled(!busy, e.protection, e.changeOutput)
-	setEnabled(!busy, e.padding)
+	setEnabled(!busy, e.chooseKeyFile, e.createKeyFile, e.clearKeyFile)
+	setEnabled(!busy && e.keyFile != "", e.clearKeyFile)
+	if e.keyFile == "" {
+		e.keyFileState.SetText(d.t("Aucun fichier-clé", "No keyfile"))
+	} else {
+		e.keyFileState.SetText(filepath.Base(e.keyFile))
+	}
+	setEnabled(!busy, e.padding, e.compression, e.split, e.recovery)
+	if e.splitSize() == 0 && e.recovery.Checked {
+		e.recovery.SetChecked(false)
+	}
 	setEnabled(!busy && keyMode, e.chooseKey, e.chooseRecovery)
 	setEnabled(!busy, e.parano, e.ultra)
 	setEnabled(!busy, e.removeButtons...)
@@ -490,6 +550,9 @@ func (e *encryptView) refresh() {
 		suffix = ".tar.age.pgp"
 	} else if e.mode == vault.ModeUltraParano {
 		suffix = ".tar.age.pgp.ascon"
+	}
+	if e.splitSize() != 0 {
+		suffix += ".kvparts"
 	}
 	e.output.suffix.SetText(suffix)
 	path, outputErr := e.output.finalPath()
@@ -527,8 +590,12 @@ func (e *encryptView) submitEncrypt() {
 		Destination: path,
 		Mode:        e.mode,
 		PadSize:     e.padding.Checked,
+		Compress:    e.compression.Checked,
+		SplitSize:   e.splitSize(),
+		Recovery:    e.recovery.Checked,
 	}
 	if e.passphraseOnly {
+		req.KeyFile = e.keyFile
 		e.confirmPassphrase(req)
 		return
 	}
@@ -557,8 +624,11 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 		d.copy(phrase.Text)
 		copyNotice.Show()
 	})
+	wordCount := widget.NewSelect([]string{"8", "10", "12", "16", "24"}, nil)
+	wordCount.SetSelected("10")
 	generate := widget.NewButton(d.t("Générer une phrase", "Generate a passphrase"), func() {
-		value, err := vault.GeneratePassphrase()
+		count, _ := strconv.Atoi(wordCount.Selected)
+		value, err := vault.GeneratePassphraseWords(count)
 		if err != nil {
 			d.showError(err)
 			return
@@ -594,7 +664,7 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 		field(d.t("Confirmer la phrase", "Confirm passphrase"), confirm),
 		copyNotice,
 		saved,
-		container.NewHBox(generate, start),
+		container.NewHBox(widget.NewLabel(d.t("Mots", "Words")), wordCount, generate, start),
 	)
 	popup := dialog.NewCustom(d.t("Phrase du coffre", "Vault passphrase"), d.t("Fermer", "Close"), box, d.window)
 	popup.SetOnClosed(func() {

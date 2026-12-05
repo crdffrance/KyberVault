@@ -29,6 +29,11 @@ func TestProgressTrackerSpeedAndTimeLeft(t *testing.T) {
 	if got.rate != 0 || got.remaining != 0 {
 		t.Fatalf("verification retained a data-phase estimate: %+v", got)
 	}
+	tracker.observe(vault.Progress{Phase: "recovery", Total: 4 * mib}, start.Add(8*time.Second))
+	got = tracker.observe(vault.Progress{Phase: "recovery", Processed: mib, Total: 4 * mib}, start.Add(9*time.Second))
+	if got.rate != mib || got.remaining != 3*time.Second {
+		t.Fatalf("recovery estimate = %+v; want 1 MiB/s and 3 s", got)
+	}
 }
 
 func TestProgressTrackerUnknownTotalAndLocalizedDisplay(t *testing.T) {

@@ -30,6 +30,14 @@ func newMeter(ctx context.Context, report func(Progress)) *meter {
 
 func (m *meter) start(total int64) {
 	m.progress.Phase = "process"
+	m.progress.Processed = 0
+	m.progress.Total = total
+	m.emit()
+}
+
+func (m *meter) startRecovery(total int64) {
+	m.progress.Phase = "recovery"
+	m.progress.Processed = 0
 	m.progress.Total = total
 	m.emit()
 }

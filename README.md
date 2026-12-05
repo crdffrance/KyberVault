@@ -6,7 +6,7 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-For all features documented below, download [v0.1.1-alpha.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.3) from GitHub Releases. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+The latest numbered alpha is [v0.1.1-alpha.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.3). The archive options described below are available in builds from `main` and will enter the next numbered release after validation. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
 This alpha includes passphrase protection with the Parano and Ultra Parano cascades. It remains on the alpha update channel; a numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
 
@@ -35,15 +35,15 @@ These captures are rendered from the current `main` interface with sample files 
 
 ![CRDF KyberVault welcome screen with the version, Updates and About buttons, and file and folder selection](docs/screenshots/home-en.png)
 
-**Post-quantum encryption with the optional Parano cascade and vault-size rounding.**
+**Post-quantum encryption with the optional Parano cascade and archive options.**
 
 ![CRDF KyberVault encrypting a file and folder with a post-quantum key, Parano mode and vault-size rounding](docs/screenshots/encrypt-parano-en.png)
 
-**Ultra Parano adds a third, independent cipher family.**
+**Ultra Parano adds a third cipher family; optional compression, split parts, and error correction are visible below.**
 
 ![CRDF KyberVault showing the Ultra Parano option and the automatic archive destination](docs/screenshots/encrypt-ultra-en.png)
 
-**A single file keeps its name in the suggested vault path; passphrase mode offers both cascades without a public key.**
+**A single file keeps its name in the suggested vault path; passphrase mode offers both cascades and an optional keyfile.**
 
 ![CRDF KyberVault showing passphrase protection, Parano and Ultra Parano options, and the suggested Annual report.pdf.tar.age vault name](docs/screenshots/encrypt-passphrase-en.png)
 
@@ -57,7 +57,7 @@ Drop files and folders into the window or select them with the file pickers. CRD
 
 With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, `report.pdf.tar.age.pgp` in Parano mode, or `report.pdf.tar.age.pgp.ascon` in Ultra Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header; click **About** there for the full version and build number. The same dialog is available from **Help → About KyberVault** in the menu bar.
 
-During encryption and decryption, the status area shows processed data, progress, transfer speed and an estimated time left for the data phase. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
+During encryption, decryption, and generation of recovery data, the status area shows processed data, progress, transfer speed and an estimated time left. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
 
 | Protection | Cascade | What you need to open the vault | Format |
 |---|---|---|---|
@@ -68,15 +68,23 @@ During encryption and decryption, the status area shows processed data, progress
 | Post-quantum key | Ultra Parano | The hybrid private key and the passphrase generated for this vault | `.tar.age.pgp.ascon` |
 | Passphrase | Ultra Parano | The passphrase chosen during encryption | `.tar.age.pgp.ascon` |
 
-Choose **Post-quantum key** or **Passphrase**, then optionally check **Parano mode** for two cipher families or **Ultra Parano mode** for three. The two checkboxes are mutually exclusive. In key mode, select the recipient’s public key. You can add a distinct post-quantum recovery key kept offline; either private key can open the vault. Parano and Ultra Parano then require an additional generated vault passphrase. In passphrase mode, KyberVault proposes a generated ten-word phrase; you can replace it with your own and confirm it. That same phrase unlocks every layer of the selected cascade. When opening a Parano vault, select a private key only if one was used to create it.
+Choose **Post-quantum key** or **Passphrase**, then optionally check **Parano mode** for two cipher families or **Ultra Parano mode** for three. The two checkboxes are mutually exclusive. In key mode, select the recipient’s public key. You can add a distinct post-quantum recovery key kept offline; either private key can open the vault. Parano and Ultra Parano then require an additional generated vault passphrase. In passphrase mode, KyberVault proposes a generated ten-word phrase; choose 8–24 words, or enter and confirm your own phrase. That same phrase unlocks every layer of the selected cascade. When opening a Parano vault, select a private key only if one was used to create it.
+
+**Optional keyfile** adds a second factor to passphrase-only vaults, including Parano and Ultra Parano. Create a 256-bit `.kvkey` file in the interface, keep a separate backup, and select it before encrypting. The vault header tells the restore form when to request it. Both the exact keyfile and passphrase are required; losing either prevents restoration. A keyfile cannot be added to public-key protection.
+
+**Compress before encryption** uses DEFLATE on the TAR archive. It helps repetitive data and can save storage, but already compressed files may not shrink. Compression can reveal approximate relationships between input sizes; avoid combining secrets with attacker-controlled text in one compressed vault. The decompressed stream has a size limit and still undergoes full authentication before publication. Old uncompressed vaults remain readable.
+
+**Parts** writes a `.kvparts` directory containing numbered ciphertext parts and a manifest. Choose 1 or 4 GiB parts; drop the entire `.kvparts` directory back into KyberVault to restore without first assembling a second ciphertext copy. Keep every part and the manifest together. **Error correction** adds Reed–Solomon data inside that directory, using two parity shards for each 32 data shards (about 6.3% extra storage). It can repair up to two damaged 64 KiB shards in each 2 MiB stripe when the parts retain their lengths. It cannot repair arbitrary loss of entire large parts. Repaired ciphertext is decrypted and authenticated normally; corrupted content is never published. Generating and reading correction data costs extra time and disk space. A detached `.sig` remains beside the whole `.kvparts` directory.
+
+Restoration creates the plaintext in a private temporary directory on the destination volume and publishes it only after verification. A 400 GiB vault therefore needs roughly the restored files’ size in free space on that volume, in addition to the stored vault and any recovery data. The split format saves the separate ciphertext reassembly step; it does not remove this plaintext space requirement. If a large restore fails, retain the original vault and the temporary-space details for diagnosis.
 
 **Round vault size** adds authenticated zero padding inside the encrypted stream. Small archives are rounded to 64 KiB, medium ones to 1 MiB, and large ones to 16 MiB boundaries. The encrypted file still reveals an approximate size, and this option uses more storage.
 
-Passphrase-only vaults, including passphrase Parano and Ultra Parano vaults, do not use the post-quantum public-key mechanism. Their resistance to guessing depends on the passphrase; prefer the generated ten-word phrase. Additional cipher layers do not add entropy to a weak or reused phrase. Keep the private-key backup and its passphrase separately when using key protection, and test a full restore before relying on a vault. Never delete the original files until you have confirmed recovery.
+Passphrase-only vaults, including passphrase Parano and Ultra Parano vaults, do not use the post-quantum public-key mechanism. Their resistance to guessing depends on the passphrase and any optional keyfile; prefer the generated ten-word phrase or longer. Additional cipher layers do not add entropy to a weak or reused phrase. Keep the private-key backup and its passphrase separately when using key protection, and test a full restore before relying on a vault. Never delete the original files until you have confirmed recovery.
 
 Use the **Keys** menu to create a post-quantum key, back up the private identity in an age file protected by its own passphrase, and share the public key. Verify the recipient’s public-key fingerprint through a trusted channel. To restore a Parano or Ultra Parano vault from a private-key backup, keep its passphrase and the vault passphrase separately.
 
-For a shared vault, **Keys → Create a signing key** creates a separate ML-DSA-65 signing key backup and public key. **File → Sign a vault** writes a detached `.sig` file beside an existing vault. Send both files and give the recipient the signing public key through a trusted channel. When the `.sig` file is present, KyberVault requires that trusted public key and verifies the signature before publishing restored files. Opening an unsigned vault now requires an explicit acknowledgement that no signature is expected. If you expected a signature and the `.sig` file is missing, stop: a sender's signature cannot be inferred from the encrypted vault alone. Signatures establish who signed the ciphertext; they do not encrypt it.
+For a shared vault, **Keys → Create a signing key** creates a separate ML-DSA-65 signing key backup and public key. **File → Sign a vault** accepts a vault file or `.kvparts` directory and writes a detached `.sig` beside it. Send the vault and its `.sig`, and give the recipient the signing public key through a trusted channel. When the `.sig` file is present, KyberVault requires that trusted public key and verifies the signature before publishing restored files. Opening an unsigned vault now requires an explicit acknowledgement that no signature is expected. If you expected a signature and the `.sig` file is missing, stop: a sender's signature cannot be inferred from the encrypted vault alone. Signatures establish who signed the ciphertext; they do not encrypt it.
 
 To restore, open one vault or drop it into the same window. KyberVault checks its header, asks for the required secrets, and suggests a new destination folder.
 
@@ -88,9 +96,11 @@ The interface follows the system language on first launch. It uses French on a F
 - **Parano** adds a binary OpenPGP layer with an independent AES-256-GCM session key. Argon2id protects that key with 64 MiB, three passes, and four lanes. The profile uses SKESK v6 and SEIPD v2 with 64 KiB chunks and a binary literal packet. The ten words of the generated passphrase are independently sampled from the 7,776-word EFF list. [OpenPGP RFC 9580](https://www.rfc-editor.org/rfc/rfc9580.html) · [Word-list attribution](NOTICE)
 - **Ultra Parano** wraps the Parano vault in authenticated 64 KiB Ascon-128a v1.2 frames. A separate Argon2id derivation uses a new random salt, 64 MiB, three passes, and four lanes. Its authenticated final frame detects truncation and trailing bytes. The three cipher families are ChaCha20-Poly1305, AES-256-GCM, and Ascon-128a; the hybrid ML-KEM-768 + X25519 recipient is used only when key protection is selected. CIRCL's Ascon-128a v1.2 is distinct from the later NIST SP 800-232 Ascon-AEAD128 format, and this outer layer has a 128-bit key. Cascading layers increases complexity; it is not a substitute for an independent cryptographic review. [CIRCL Ascon package](https://pkg.go.dev/github.com/cloudflare/circl/cipher/ascon)
 - Optional detached signatures use Go's ML-DSA-65 implementation over SHA-512 of the complete encrypted vault, with the application context `KyberVault archive SHA-512 v1`. The private signing seed is stored in a separate passphrase-protected age backup. `.sig` is a KyberVault format, not a generic OpenPGP signature.
-- To recover an archive outside KyberVault, open a `.tar.age` vault with age 1.4 and extract the TAR. For Parano, first open the wrapper with an OpenPGP implementation that supports RFC 9580, GCM, and Argon2id, then use age and tar. Ultra Parano adds a KyberVault-specific Ascon framing layer that must be removed before the OpenPGP layer; age or OpenPGP alone cannot open it. A private-key backup stores a standard age identity in a passphrase-protected age file.
+- To recover an uncompressed, unsplit archive without a keyfile outside KyberVault, open a `.tar.age` vault with age 1.4 and extract the TAR. For Parano, first open the wrapper with an OpenPGP implementation that supports RFC 9580, GCM, and Argon2id, then use age and tar. Ultra Parano adds a KyberVault-specific Ascon framing layer that must be removed before the OpenPGP layer; age or OpenPGP alone cannot open it. Compressed payloads, split vaults, and keyfile-protected vaults need their documented KyberVault framing to be handled first. A private-key backup stores a standard age identity in a passphrase-protected age file.
 
 The threat model covers copying and tampering with the vault. The device, its active session, and the verification of the public key are trusted. Results are published to a new destination after integrity checks complete. An abrupt shutdown may leave a private `.kybervault-*` temporary directory in the destination folder.
+
+[Archive option format and recovery layout](docs/ARCHIVE_FORMAT.md)
 
 ## Develop
 

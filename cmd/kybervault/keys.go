@@ -17,6 +17,51 @@ func (d *desktop) showKeyDialog() {
 	d.showKeyDialogWithPurpose(false)
 }
 
+func (d *desktop) showKeyFileDialog() {
+	if d.job != nil {
+		return
+	}
+	submit := widget.NewButton(d.t("Créer le fichier-clé", "Create keyfile"), nil)
+	submit.Importance = widget.HighImportance
+	var output *outputPicker
+	refresh := func() {
+		_, err := output.finalPath()
+		setEnabled(err == nil, submit)
+	}
+	output = newOutputPicker(d, d.t("Nom du fichier-clé", "Keyfile name"), d.t("Fichier-cle-KyberVault", "KyberVault-keyfile"), refresh)
+	output.suffix.SetText(".kvkey")
+	box := container.NewVBox(
+		wrappingLabel(d.t("Gardez ce fichier séparément du coffre. La phrase et ce fichier seront tous deux nécessaires pour l’ouvrir.",
+			"Keep this file separate from the vault. Both the passphrase and this file will be needed to open it.")),
+		output.content,
+		container.NewHBox(submit),
+	)
+	popup := dialog.NewCustom(d.t("Créer un fichier-clé", "Create a keyfile"), d.t("Fermer", "Close"), box, d.window)
+	submit.OnTapped = func() {
+		path, err := output.finalPath()
+		if err != nil {
+			d.showError(err)
+			return
+		}
+		popup.Hide()
+		d.start(
+			d.t("Création du fichier-clé…", "Creating keyfile…"),
+			func(ctx context.Context, _ func(vault.Progress)) error {
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				return vault.GenerateKeyFile(ctx, path)
+			},
+			func() { d.encrypt.keyFile = path; d.encrypt.refresh() },
+			d.t("Fichier-clé créé. Conservez une copie séparée.", "Keyfile created. Keep a separate backup."),
+			filepath.Dir(path),
+		)
+	}
+	refresh()
+	popup.Resize(fyne.NewSize(540, 255))
+	popup.Show()
+}
+
 func (d *desktop) showRecoveryKeyDialog() {
 	d.showKeyDialogWithPurpose(true)
 }

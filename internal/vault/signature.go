@@ -188,25 +188,34 @@ func SignArchive(ctx context.Context, archive, keyFile, phrase string) (err erro
 	if err != nil {
 		return err
 	}
-	input, err := openLocalFile(archive)
+	input, expectedSize, err := openVaultArchive(archive, true)
 	if err != nil {
 		return err
 	}
 	defer input.Close()
-	before, err := input.Stat()
-	if err != nil {
-		return err
+	var before fs.FileInfo
+	if file, ok := input.(*os.File); ok {
+		before, err = file.Stat()
+		if err != nil {
+			return err
+		}
 	}
 	digest := sha512.New()
-	if _, err := io.Copy(digest, ctxReader{ctx: ctx, reader: input}); err != nil {
-		return err
-	}
-	after, err := input.Stat()
+	read, err := io.Copy(digest, ctxReader{ctx: ctx, reader: input})
 	if err != nil {
 		return err
 	}
-	if before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
+	if read != expectedSize {
 		return errors.New("vault changed while it was being signed")
+	}
+	if file, ok := input.(*os.File); ok {
+		after, err := file.Stat()
+		if err != nil {
+			return err
+		}
+		if before.Size() != after.Size() || !before.ModTime().Equal(after.ModTime()) {
+			return errors.New("vault changed while it was being signed")
+		}
 	}
 	signature, err := key.Sign(nil, digest.Sum(nil), &mldsa.Options{Context: signatureContext})
 	if err != nil {

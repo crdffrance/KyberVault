@@ -23,13 +23,15 @@ type progressEstimate struct {
 	remaining time.Duration
 }
 
+func dataPhase(phase string) bool { return phase == "process" || phase == "recovery" }
+
 func (p *progressTracker) observe(progress vault.Progress, now time.Time) progressEstimate {
-	if progress.Phase != "process" {
+	if !dataPhase(progress.Phase) {
 		p.phase = progress.Phase
 		p.lastProgress = progress
 		return progressEstimate{}
 	}
-	if p.phase != "process" || progress.Processed < p.lastProgress.Processed || progress.Total != p.lastProgress.Total {
+	if p.phase != progress.Phase || progress.Processed < p.lastProgress.Processed || progress.Total != p.lastProgress.Total {
 		p.lastSample = now
 		p.lastAdvance = now
 		p.sampleBytes = progress.Processed
@@ -66,7 +68,7 @@ func (p *progressTracker) observe(progress vault.Progress, now time.Time) progre
 
 func (d *desktop) refreshMetrics(progress vault.Progress, now time.Time) {
 	estimate := d.progressRate.observe(progress, now)
-	if progress.Phase != "process" || progress.Total <= 0 && progress.Processed <= 0 {
+	if !dataPhase(progress.Phase) || progress.Total <= 0 && progress.Processed <= 0 {
 		d.metrics.Hide()
 		return
 	}

@@ -15,8 +15,14 @@ Chaque pull request, push sur `main` et build de release numérotée exécute la
 | Chiffrement altéré au milieu ou prolongé en fin de fichier, annulation pendant la vérification, destination occupée | `TestEndToEndDecryptIsAtomic` exige une erreur, préserve la destination existante et vérifie l’absence de sortie temporaire. |
 | Coffre Parano signé avec une clé de secours et un arrondi de taille | `TestEndToEndSignedParanoRecovery` restaure avec la clé de secours et la clé publique du signataire de confiance. |
 | Étiquette finale Ultra Parano altérée | `TestUltraParanoRejectsTamperAtomically` impose un échec sans publier de résultat. Les tests de l’enveloppe rejettent aussi les mauvaises phrases, les blocs altérés, les troncatures et les octets ajoutés. |
+| Flux DEFLATE dans les six combinaisons de protection, avec arrondi de taille | `TestCompressedArchiveModes` chiffre, inspecte, restaure et compare les octets dans chaque mode. |
+| Texte chiffré fractionné, avec et sans correction | `TestSplitRecoveryRepairsTwoShardsAndRejectsThree` restaure après l’altération d’un ou deux fragments, puis rejette trois fragments altérés dans une bande sans publier de sortie ; `TestSplitMissingPartAndRecoveryMetadataFailAtomically` rejette une partie absente ou un en-tête de correction altéré ; `TestSplitWithoutRecoveryAndSparseSize` vérifie la restauration fractionnée compressée et une source creuse de plus de 4 Gio. |
+| Fichier-clé généré comme facteur supplémentaire | `TestKeyfileIsRequiredWithPassphraseAcrossModes` couvre les coffres à phrase standard, Parano et Ultra Parano ; un facteur absent ou incorrect doit échouer sans publier de résultat. |
+| Options d’archive dans l’interface | Les tests de l’interface contrôlent la reconnaissance des dossiers de parties, les suffixes, les combinaisons d’options et la demande de fichier-clé à la restauration. |
 
 D’autres tests couvrent la sélection des modes dans l’interface et la reconnaissance des coffres, les échecs de signature détachée, les entrées TAR dangereuses, les étiquettes d’authentification finales altérées, les profils OpenPGP, les signatures de mise à jour et les calculs de progression. Ces régressions vérifient les cas spécifiés ; elles ne prouvent pas que toute entrée ou condition système possible est sûre.
+
+Le test de fichier creux vérifie les calculs de taille sur 64 bits sans lire 5 Gio. Il ne reproduit ni une restauration réelle de 400 Gio, ni les quotas de disque ou le manque d’espace ; le diagnostic de l’échec signalé attend le message exact et l’espace disponible.
 
 `TestReleaseListPaginatesBeyondFormerTotalSizeLimit` fournit une liste de releases semblable à celle de GitHub, plus grande que l’ancienne limite totale de 128 Kio. Il vérifie que le vérificateur lit la page suivante au lieu d’échouer avant le contrôle du manifeste. D’autres tests vérifient les manifestes signés, l’ordre des canaux de publication et la détection des paquets de mise à jour modifiés.
 

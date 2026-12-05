@@ -30,11 +30,20 @@ var wordEntries = strings.Fields(effWordlist)
 
 // GeneratePassphrase independently draws ten words using the OS CSPRNG.
 func GeneratePassphrase() (string, error) {
+	return GeneratePassphraseWords(passphraseWords)
+}
+
+// GeneratePassphraseWords permits a longer generated phrase without changing
+// the on-disk vault format or accepting an insecurely short generated phrase.
+func GeneratePassphraseWords(count int) (string, error) {
+	if count < 8 || count > 24 {
+		return "", l10n.NewError("choisissez entre 8 et 24 mots", "choose between 8 and 24 words")
+	}
 	if len(wordEntries) != wordCount*2 {
 		return "", l10n.NewError("liste de mots interne invalide", "invalid built-in word list")
 	}
 	limit := big.NewInt(wordCount)
-	words := make([]string, passphraseWords)
+	words := make([]string, count)
 	for index := range words {
 		choice, err := rand.Int(rand.Reader, limit)
 		if err != nil {
