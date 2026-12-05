@@ -41,7 +41,7 @@ jobs:
   native:
     name: ${{ matrix.target }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       contents: read
     strategy:
@@ -106,7 +106,8 @@ jobs:
       - name: Test with the race detector
         if: runner.os == 'Linux'
         shell: bash
-        run: go test -mod=readonly -race -count=1 ./...
+        # The production scrypt work factor makes the complete suite slow under -race.
+        run: go test -mod=readonly -race -count=1 -timeout=20m ./...
 
       - name: Build native package
         shell: bash
