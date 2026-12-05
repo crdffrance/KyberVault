@@ -6,16 +6,16 @@ CRDF KyberVault chiffre des fichiers et des dossiers localement. La première ve
 
 ## Télécharger
 
-Pour disposer de toutes les fonctions décrites ci-dessous, téléchargez la préversion de développement `main-<SHA du commit>` la plus récente depuis [GitHub Releases](https://github.com/crdffrance/KyberVault/releases). Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie une préversion avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
+Pour disposer de toutes les fonctions décrites ci-dessous, téléchargez [v0.1.1-alpha.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.3) depuis GitHub Releases. Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie aussi une préversion de développement avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
 
-La dernière alpha numérotée, [v0.1.1-alpha.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.2), comprend les améliorations précédentes de l’archive et des mises à jour, mais précède les cascades avec phrase seule. Une alpha numérotée ne passe pas automatiquement sur le canal de développement `main`. Les tags protégés `vX.Y.Z-alpha.N` et `vX.Y.Z` publient respectivement les versions alpha et stables.
+Cette alpha comprend la protection par phrase secrète avec les cascades Parano et Ultra Parano. Elle reste sur le canal de mises à jour alpha ; une alpha numérotée ne passe pas automatiquement sur le canal de développement `main`. Les tags protégés `vX.Y.Z-alpha.N` et `vX.Y.Z` publient respectivement les versions alpha et stables.
 
-| Système | Fichier `v0.1.1-alpha.2` |
+| Système | Fichier `v0.1.1-alpha.3` |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-alpha.2-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.2-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.2-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.2-linux-amd64.deb` ou `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-alpha.3-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.3-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.3-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.3-linux-amd64.deb` ou `.tar.gz` |
 
 Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
 
