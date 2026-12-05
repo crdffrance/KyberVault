@@ -71,6 +71,10 @@ func TestDocumentationScreenshots(t *testing.T) {
 		d := newDesktop(window, app.Preferences())
 		window.Show()
 		captureDocumentationScreenshot(t, window, output, "home-"+string(language)+".png")
+		settings, _ := d.newSettingsDialog()
+		settings.Show()
+		captureDocumentationScreenshot(t, window, output, "settings-"+string(language)+".png")
+		settings.Hide()
 
 		d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(file), storage.NewFileURI(folder)})
 		if err := d.encrypt.setRecipient(identity.Recipient().String()); err != nil {

@@ -59,16 +59,22 @@ func main() {
 		defer deadline.Stop()
 	}
 	a := app.NewWithID(appID)
-	a.Settings().SetTheme(vaultTheme{Theme: theme.DefaultTheme()})
-	a.SetIcon(brandLogo)
-	w := a.NewWindow("CRDF KyberVault")
 	var prefs fyne.Preferences
 	if !*smokeTest {
 		prefs = a.Preferences()
 	}
+	a.Settings().SetTheme(vaultTheme{Theme: theme.DefaultTheme(), appearance: preferredAppearance(prefs)})
+	a.SetIcon(brandLogo)
+	w := a.NewWindow("CRDF KyberVault")
 	d := newDesktop(w, prefs)
-	if !*smokeTest {
-		time.AfterFunc(5*time.Second, func() { fyne.Do(func() { d.checkUpdates(false) }) })
+	if !*smokeTest && checkUpdatesOnStartup(prefs) {
+		time.AfterFunc(5*time.Second, func() {
+			fyne.Do(func() {
+				if checkUpdatesOnStartup(prefs) {
+					d.checkUpdates(false)
+				}
+			})
+		})
 	}
 	w.Resize(fyne.NewSize(720, 600))
 	if flag.NArg() != 0 && !*smokeTest {
@@ -182,9 +188,11 @@ func (d *desktop) mainMenu() *fyne.MainMenu {
 		fyne.NewMenuItem(d.t("Créer une clé de signature…", "Create a signing key…"), d.showSigningKeyDialog))
 	updates := fyne.NewMenu(d.t("Mises à jour", "Updates"),
 		fyne.NewMenuItem(d.t("Vérifier les mises à jour…", "Check for updates…"), func() { d.checkUpdates(true) }))
+	settings := fyne.NewMenu(d.t("Réglages", "Settings"),
+		fyne.NewMenuItem(d.t("Préférences…", "Preferences…"), d.showSettingsDialog))
 	help := fyne.NewMenu(d.t("Aide", "Help"),
 		fyne.NewMenuItem(d.t("À propos de KyberVault…", "About KyberVault…"), d.showAbout))
-	return fyne.NewMainMenu(file, keys, updates, d.languageMenu(), help)
+	return fyne.NewMainMenu(file, keys, updates, settings, d.languageMenu(), help)
 }
 
 func (d *desktop) showAbout() {
@@ -428,9 +436,16 @@ func (d *desktop) openFolder(path string) {
 
 type vaultTheme struct {
 	fyne.Theme
+	appearance appearance
 }
 
 func (t vaultTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) color.Color {
+	switch t.appearance {
+	case appearanceLight:
+		variant = theme.VariantLight
+	case appearanceDark:
+		variant = theme.VariantDark
+	}
 	light := variant == theme.VariantLight
 	switch name {
 	case theme.ColorNameBackground:
