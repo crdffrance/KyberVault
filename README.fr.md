@@ -6,22 +6,22 @@ CRDF KyberVault chiffre des fichiers et des dossiers localement. La première ve
 
 ## Télécharger
 
-La dernière alpha numérotée est [v0.1.1-alpha.5](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.5). Elle ajoute des réglages de langue, d’apparence et de recherche des mises à jour au démarrage, en plus de la compression, des coffres fractionnés avec correction facultative, des fichiers-clés générés et de la longueur réglable des phrases. Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie aussi une préversion de développement avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
+La première bêta est [v0.1.1-beta.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.1). Elle inclut la [revue de sécurité](docs/SECURITY_REVIEW_2026-12-05.fr.md), une réduction de la durée de vie des secrets et un installateur de mises à jour renforcé. Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie aussi une préversion de développement avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
 
-Cette alpha reste sur le canal de mises à jour alpha ; une alpha numérotée ne passe pas automatiquement sur le canal de développement `main`. Les tags protégés `vX.Y.Z-alpha.N` et `vX.Y.Z` publient respectivement les versions alpha et stables.
+Les bêtas restent sur le canal de mises à jour numérotées et ne passent pas automatiquement sur les builds de développement `main`. **Installez cette première bêta manuellement si vous utilisez v0.1.1-alpha.5 :** son ancien vérificateur ne reconnaît pas les tags bêta. Les tags protégés `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N` et `vX.Y.Z` publient respectivement les versions alpha, bêta et stables.
 
-| Système | Fichier `v0.1.1-alpha.5` |
+| Système | Fichier `v0.1.1-beta.1` |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-alpha.5-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.5-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.5-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.5-linux-amd64.deb` ou `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-beta.1-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-beta.1-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-beta.1-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-beta.1-linux-amd64.deb` ou `.tar.gz` |
 
 Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
 
 ## Mises à jour automatiques
 
-Par défaut, CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente de son canal : les préversions `main` restent sur `main`, les versions alpha passent à une alpha plus récente ou à une version stable plus récente, et les versions stables restent sur les versions stables. Décochez **Réglages → Vérifier au démarrage** pour désactiver cette connexion au lancement. La recherche manuelle reste disponible via **Mises à jour** dans l’en-tête ou **Mises à jour → Vérifier les mises à jour** dans la barre de menus. Sous macOS, cette barre se trouve tout en haut de l’écran, hors de la fenêtre. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
+Par défaut, CRDF KyberVault consulte GitHub Releases après le démarrage et propose une version plus récente de son canal : les préversions `main` restent sur `main`, les alphas peuvent passer à une alpha, bêta ou version stable plus récente, les bêtas passent à une bêta ou version stable plus récente, et les versions stables restent sur les versions stables. Décochez **Réglages → Vérifier au démarrage** pour désactiver cette connexion au lancement. La recherche manuelle reste disponible via **Mises à jour** dans l’en-tête ou **Mises à jour → Vérifier les mises à jour** dans la barre de menus. Sous macOS, cette barre se trouve tout en haut de l’écran, hors de la fenêtre. L'installation ne démarre qu'après un clic sur **Installer**. L'application vérifie la signature ML-DSA-65 du manifeste, puis la taille et l'empreinte SHA-256 du paquet téléchargé ; elle revérifie le tout avant de remplacer l'application. Les Releases non signées sont ignorées. La recherche de mises à jour n'envoie ni coffre ni clé.
 
 Windows remplace le `.exe` autonome ; macOS remplace `KyberVault.app` après contrôle de la signature du bundle ; Linux met à jour le binaire portable ou passe par `pkexec`/`dpkg` pour un `.deb`. Pour Debian, le processus privilégié vérifie d'abord une copie privée appartenant à root, puis remet cette copie à `dpkg`. Le dossier d'installation doit être modifiable, ou le système doit autoriser le gestionnaire de paquets. Cette signature de mise à jour est distincte des signatures Apple Developer ID et Windows Authenticode : des alertes du système peuvent subsister. [Configuration de la clé et limites](packaging/README.fr.md#signature-des-mises-à-jour-automatiques)
 

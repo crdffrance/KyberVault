@@ -130,21 +130,31 @@ func TestNoRollbackOrChannelSwitch(t *testing.T) {
 	if channel(alpha) != "alpha" || testManifest(alpha, 1).Validate() != nil {
 		t.Fatal("valid alpha release was rejected")
 	}
-	for _, invalid := range []string{"v0.1.1-alpha.0", "v0.1.1-alpha.01", "v0.1.1-beta.1", "v0.1.1-alpha.1-extra", "v0.1.1-alpha.9999999999999999999999999"} {
+	beta := "v0.1.1-beta.1"
+	if channel(beta) != "beta" || testManifest(beta, 1).Validate() != nil {
+		t.Fatal("valid beta release was rejected")
+	}
+	for _, invalid := range []string{"v0.1.1-alpha.0", "v0.1.1-alpha.01", "v0.1.1-beta.0", "v0.1.1-beta.01", "v0.1.1-rc.1", "v0.1.1-alpha.1-extra", "v0.1.1-beta.9999999999999999999999999", "v0.1.1-alpha.9999999999999999999999999"} {
 		if testManifest(invalid, 1).Validate() == nil {
-			t.Fatalf("invalid alpha tag %q was accepted", invalid)
+			t.Fatalf("invalid prerelease tag %q was accepted", invalid)
 		}
 	}
 	if !newer(alpha, 1, testManifest("v0.1.1-alpha.2", 2)) ||
+		!newer(alpha, 1, testManifest(beta, 2)) ||
 		!newer(alpha, 1, testManifest("v0.1.1", 3)) ||
 		!newer(alpha, 1, testManifest("v0.1.2-alpha.1", 4)) ||
+		!newer(beta, 1, testManifest("v0.1.1-beta.2", 2)) ||
+		!newer(beta, 1, testManifest("v0.1.1", 3)) ||
 		!laterRelease("v0.1.2-alpha.1", "v0.1.1") {
-		t.Fatal("alpha update ordering failed")
+		t.Fatal("prerelease update ordering failed")
 	}
 	if newer(alpha, 1, testManifest("v0.1.1-alpha.1", 2)) ||
 		newer(alpha, 1, testManifest("v0.1.0", 3)) ||
-		newer("v0.1.1", 1, testManifest("v0.1.2-alpha.1", 2)) {
-		t.Fatal("alpha rollback or stable-to-alpha update accepted")
+		newer(beta, 1, testManifest("v0.1.1-alpha.9", 3)) ||
+		newer(beta, 1, testManifest("v0.1.0", 3)) ||
+		newer("v0.1.1", 1, testManifest("v0.1.2-alpha.1", 2)) ||
+		newer("v0.1.1", 1, testManifest("v0.1.2-beta.1", 2)) {
+		t.Fatal("prerelease rollback or stable-to-prerelease update accepted")
 	}
 }
 
@@ -155,11 +165,17 @@ func TestReleaseChannelFlags(t *testing.T) {
 		want      bool
 	}{
 		{"alpha", release{Tag: "v0.1.1-alpha.2", Prerelease: true}, true},
+		{"alpha", release{Tag: "v0.1.1-beta.1", Prerelease: true}, true},
 		{"alpha", release{Tag: "v0.1.1", Prerelease: false}, true},
 		{"alpha", release{Tag: "v0.1.1", Prerelease: true}, false},
 		{"alpha", release{Tag: "main-" + strings.Repeat("a", 40), Prerelease: true}, false},
 		{"stable", release{Tag: "v0.1.2-alpha.1", Prerelease: true}, false},
+		{"stable", release{Tag: "v0.1.2-beta.1", Prerelease: true}, false},
 		{"stable", release{Tag: "v0.1.2", Prerelease: false}, true},
+		{"beta", release{Tag: "v0.1.1-beta.2", Prerelease: true}, true},
+		{"beta", release{Tag: "v0.1.1", Prerelease: false}, true},
+		{"beta", release{Tag: "v0.1.2-alpha.1", Prerelease: true}, false},
+		{"beta", release{Tag: "v0.1.1-beta.2", Prerelease: false}, false},
 		{"main", release{Tag: "v0.1.1-alpha.1", Prerelease: true}, false},
 		{"main", release{Tag: "main-" + strings.Repeat("a", 40), Prerelease: true}, true},
 		{"alpha", release{Tag: "v0.1.1-alpha.2", Prerelease: true, Draft: true}, false},

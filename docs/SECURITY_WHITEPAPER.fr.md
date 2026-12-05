@@ -1,6 +1,6 @@
 # Livre blanc de sécurité de CRDF KyberVault
 
-**État :** logiciel alpha. **Dernière revue de source :** 5 décembre 2026, commit `a891fc5411dbbbe05948e0c59b4dfc37ae58a795`. [English](SECURITY_WHITEPAPER.md) · [Politique de sécurité](../SECURITY.md) · [Tests](TESTING.fr.md)
+**État :** logiciel bêta. **Dernière revue de source :** 5 décembre 2026, commit `a891fc5411dbbbe05948e0c59b4dfc37ae58a795`. [English](SECURITY_WHITEPAPER.md) · [Politique de sécurité](../SECURITY.md) · [Tests](TESTING.fr.md)
 
 Ce document décrit les garanties visées par KyberVault, leurs limites et les preuves actuellement disponibles. Il ne constitue ni une certification ni une promesse de sécurité parfaite. La revue citée a inspecté le code source ; aucun audit cryptographique externe et indépendant n'a encore été réalisé.
 
