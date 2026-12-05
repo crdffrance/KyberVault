@@ -388,9 +388,9 @@ func (d *desktop) cancelOperation() {
 	if d.job == nil {
 		return
 	}
-	d.job.cancel()
 	d.cancel.Disable()
 	d.status.SetText(d.t("Annulation en cours…", "Canceling…"))
+	d.job.cancel()
 }
 
 func (d *desktop) displayProgress(update vault.Progress) {

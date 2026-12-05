@@ -28,7 +28,6 @@ func TestOperationCleanupRunsOnFailureAndCancellation(t *testing.T) {
 			app := test.NewApp()
 			t.Cleanup(app.Quit)
 			d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
-			done := make(chan struct{})
 			run := func(ctx context.Context, _ func(vault.Progress)) error {
 				if canceled {
 					<-ctx.Done()
@@ -36,12 +35,12 @@ func TestOperationCleanupRunsOnFailureAndCancellation(t *testing.T) {
 				}
 				return errors.New("test failure")
 			}
-			d.start("working", run, nil, "", "", func() { close(done) })
+			d.start("working", run, nil, "", "", nil)
 			if canceled {
 				d.cancelOperation()
 			}
 			select {
-			case <-done:
+			case <-d.operationDone:
 			case <-time.After(5 * time.Second):
 				t.Fatal("terminal operation did not clean up")
 			}
