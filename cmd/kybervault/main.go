@@ -19,6 +19,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/crdffrance/KyberVault/internal/l10n"
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 	"github.com/crdffrance/KyberVault/internal/update"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
@@ -27,6 +28,7 @@ var Version = "dev"
 var BuildNumber = "0"
 
 func main() {
+	memoryguard.ProtectProcess()
 	version := flag.Bool("version", false, "show the version")
 	smokeTest := flag.Bool("smoke-test", false, "check that the desktop app starts")
 	applyUpdate := flag.Bool("apply-update", false, "apply a verified update")
@@ -109,6 +111,7 @@ type desktop struct {
 	cancel        *widget.Button
 	reveal        *widget.Button
 	job           *operation
+	operationDone chan struct{}
 	progressRate  progressTracker
 	closeAfterJob bool
 	updating      bool
@@ -287,6 +290,7 @@ func (d *desktop) start(
 	run func(context.Context, func(vault.Progress)) error,
 	onSuccess func(),
 	successMessage, folder string,
+	onDone func(),
 ) {
 	if d.job != nil || d.updating {
 		return
@@ -294,6 +298,8 @@ func (d *desktop) start(
 	ctx, cancel := context.WithCancel(context.Background())
 	job := &operation{cancel: cancel}
 	d.job = job
+	d.operationDone = make(chan struct{})
+	done := d.operationDone
 	d.status.SetText(message)
 	d.progressRate = progressTracker{}
 	d.metrics.Hide()
@@ -341,6 +347,7 @@ func (d *desktop) start(
 			})
 		})
 		fyne.Do(func() {
+			defer close(done)
 			cancel()
 			d.job = nil
 			d.working.Stop()
@@ -348,7 +355,9 @@ func (d *desktop) start(
 			d.progress.Hide()
 			d.metrics.Hide()
 			d.cancel.Hide()
-
+			if onDone != nil {
+				onDone()
+			}
 			if d.closeAfterJob {
 				d.window.Close()
 				return
@@ -379,9 +388,9 @@ func (d *desktop) cancelOperation() {
 	if d.job == nil {
 		return
 	}
-	d.job.cancel()
 	d.cancel.Disable()
 	d.status.SetText(d.t("Annulation en cours…", "Canceling…"))
+	d.job.cancel()
 }
 
 func (d *desktop) displayProgress(update vault.Progress) {

@@ -69,7 +69,8 @@ func (d *desktop) showSigningKeyDialog() {
 				return err
 			},
 			func() { d.showSigningPublicKey(public) },
-			d.t("La sauvegarde de la clé de signature a été créée.", "The signing key backup is ready."), filepath.Dir(path))
+			d.t("La sauvegarde de la clé de signature a été créée.", "The signing key backup is ready."), filepath.Dir(path),
+			func() { secret = "" })
 	}
 	refresh()
 	popup.Resize(fyne.NewSize(570, 405))
@@ -157,7 +158,8 @@ func (d *desktop) showSignArchiveDialog(archive, keyFile string) {
 			},
 			nil,
 			d.t("Signature créée. Partagez le coffre et son fichier .sig ensemble.", "Signature created. Share the vault and its .sig file together."),
-			filepath.Dir(archive))
+			filepath.Dir(archive),
+			func() { secret = "" })
 	}
 	popup.Resize(fyne.NewSize(550, 265))
 	popup.Show()

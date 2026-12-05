@@ -4,10 +4,43 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"fyne.io/fyne/v2/test"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
+
+func TestFailedRestoreClearsEnteredPassphrases(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	root := t.TempDir()
+	archive := filepath.Join(root, "broken.tar.age")
+	if err := os.WriteFile(archive, []byte("not a vault"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := d.restore
+	r.archive, r.mode = archive, vault.ModeParano
+	r.output.directory = root
+	r.output.name.SetText("restored")
+	r.passphrase.SetText("vault secret")
+	r.key = "unused.key.age"
+	r.keyPassphrase.SetText("backup secret")
+	r.unsignedConfirm.SetChecked(true)
+	r.refresh()
+	if r.submit.Disabled() {
+		t.Fatal("restore could not start with the supplied dummy credentials")
+	}
+	r.submitRestore()
+	select {
+	case <-d.operationDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("restoration did not finish")
+	}
+	if d.job != nil || r.passphrase.Text != "" || r.keyPassphrase.Text != "" {
+		t.Fatal("failed restoration retained its passphrase fields")
+	}
+}
 
 func TestUnsignedVaultRequiresExplicitAcknowledgement(t *testing.T) {
 	app := test.NewApp()

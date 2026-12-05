@@ -19,6 +19,9 @@ Chaque pull request, push sur `main` et build de release numérotée exécute la
 | Texte chiffré fractionné, avec et sans correction | `TestSplitRecoveryRepairsTwoShardsAndRejectsThree` restaure après l’altération d’un ou deux fragments, puis rejette trois fragments altérés dans une bande sans publier de sortie ; `TestSplitMissingPartAndRecoveryMetadataFailAtomically` rejette une partie absente ou un en-tête de correction altéré ; `TestSplitWithoutRecoveryAndSparseSize` vérifie la restauration fractionnée compressée et une source creuse de plus de 4 Gio. |
 | Fichier-clé généré comme facteur supplémentaire | `TestKeyfileIsRequiredWithPassphraseAcrossModes` couvre les coffres à phrase standard, Parano et Ultra Parano ; un facteur absent ou incorrect doit échouer sans publier de résultat. |
 | Options d’archive dans l’interface | Les tests de l’interface contrôlent la reconnaissance des dossiers de parties, les suffixes, les combinaisons d’options et la demande de fichier-clé à la restauration. |
+| Fichier de correction après échange du nom du dossier de parties | `TestRecoverySidecarStaysWithPinnedPartsDirectory` vérifie que les données de réparation viennent du même dossier épinglé que les parties. |
+| Nettoyage des secrets après échec ou annulation | `TestFailedRestoreClearsEnteredPassphrases` vérifie les deux champs après un déchiffrement échoué ; `TestOperationCleanupRunsOnFailureAndCancellation` exerce les rappels de fin ; `TestCanceledParanoDialogDiscardsGeneratedPhrase` vérifie l’abandon d’une fenêtre. |
+| Passage du paquet Debian | `TestDebianInstallerChecksPrivateCopyBeforeInvokingPackageManager` vérifie qu’un paquet changé n’atteint pas un installateur factice et que la copie privée est supprimée. Il ne lance ni `pkexec` ni `dpkg`. |
 
 D’autres tests couvrent la sélection des modes dans l’interface et la reconnaissance des coffres, les échecs de signature détachée, les entrées TAR dangereuses, les étiquettes d’authentification finales altérées, les profils OpenPGP, les signatures de mise à jour et les calculs de progression. Ces régressions vérifient les cas spécifiés ; elles ne prouvent pas que toute entrée ou condition système possible est sûre.
 
@@ -41,7 +44,7 @@ Sous Linux, exécutez le détecteur de concurrence comme en CI :
 go test -mod=readonly -race -count=1 ./...
 ```
 
-Les images de documentation sont produites par un test Fyne sans écran, avec des fichiers et une clé publique d’exemple. La mention `dev` dans les captures désigne le build depuis les sources ; les paquets publiés affichent leur véritable tag. Pour régénérer les dix captures :
+Les images de documentation sont produites par un test Fyne sans écran, avec des fichiers et une clé publique d’exemple. La mention `dev` dans les captures désigne le build depuis les sources ; les paquets publiés affichent leur véritable tag. Pour régénérer les douze captures :
 
 ```sh
 KYBERVAULT_SCREENSHOT_DIR=/tmp/kybervault-screenshots go test -mod=readonly -tags docscreenshot ./cmd/kybervault -run '^TestDocumentationScreenshots$' -count=1
@@ -49,4 +52,4 @@ KYBERVAULT_SCREENSHOT_DIR=/tmp/kybervault-screenshots go test -mod=readonly -tag
 
 La CI joint l’artefact `documentation-screenshots` aux pull requests. Vérifiez visuellement les images avant de les committer dans `docs/screenshots/`.
 
-Les alertes de confiance du système, la politique Gatekeeper de macOS, les droits d’installation et les interactions humaines nécessitent toujours des essais sur chaque plateforme. [Guide des builds et releases](../packaging/README.fr.md)
+Les alertes de confiance du système, la politique Gatekeeper de macOS, l’autorisation et l’installation réelles sous polkit/Debian, les droits d’installation et les interactions humaines nécessitent toujours des essais sur chaque plateforme. [Guide des builds et releases](../packaging/README.fr.md)

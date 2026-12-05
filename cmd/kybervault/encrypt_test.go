@@ -117,6 +117,29 @@ func TestPassphraseCanSelectEitherCascade(t *testing.T) {
 	}
 }
 
+func TestCanceledParanoDialogDiscardsGeneratedPhrase(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	d.encrypt.confirmParano(vault.EncryptRequest{Mode: vault.ModeParano})
+	if d.encrypt.paranoPhrase == "" {
+		t.Fatal("Parano dialog did not generate a phrase")
+	}
+	var closeButton *widget.Button
+	walkDialog(d.window.Canvas().Overlays().Top(), func(obj fyne.CanvasObject) {
+		if button, ok := obj.(*widget.Button); ok && button.Text == d.t("Fermer", "Close") {
+			closeButton = button
+		}
+	})
+	if closeButton == nil {
+		t.Fatal("Parano dialog has no close button")
+	}
+	test.Tap(closeButton)
+	if d.encrypt.paranoPhrase != "" {
+		t.Fatal("closing Parano dialog retained its generated phrase")
+	}
+}
+
 func TestArchiveOptionsUpdateDestinationAndCredentialControls(t *testing.T) {
 	app := test.NewApp()
 	t.Cleanup(app.Quit)

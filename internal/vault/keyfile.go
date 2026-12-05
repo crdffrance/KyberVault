@@ -68,6 +68,7 @@ func effectiveKeyfilePhrase(phrase, name string) (string, error) {
 	}
 	defer file.Close()
 	var contents [8 + keyFileBytes]byte
+	defer clear(contents[:])
 	if _, err := io.ReadFull(file, contents[:]); err != nil {
 		return "", l10n.NewError("fichier-clé invalide", "invalid keyfile")
 	}
@@ -78,7 +79,6 @@ func effectiveKeyfilePhrase(phrase, name string) (string, error) {
 	mac := hmac.New(sha256.New, contents[8:])
 	_, _ = mac.Write([]byte("KyberVault keyfile+passphrase v1\x00"))
 	_, _ = mac.Write([]byte(phrase))
-	clear(contents[:])
 	return base64.RawStdEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 

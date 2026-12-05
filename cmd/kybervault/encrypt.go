@@ -388,6 +388,8 @@ func (e *encryptView) showRecipientEditor(recovery bool) {
 	box := container.NewVBox(
 		field(label, entry),
 		fingerprint,
+		wrappingLabel(d.t("Comparez cette empreinte avec le destinataire par un autre canal fiable.",
+			"Compare this fingerprint with the recipient through another trusted channel.")),
 		container.NewHBox(importKey, createKey),
 		container.NewHBox(useKey),
 	)
@@ -719,6 +721,7 @@ func (e *encryptView) confirmParano(req vault.EncryptRequest) {
 	)
 	popup := dialog.NewCustom(d.t("Sauvegarder la phrase du coffre", "Save the vault passphrase"), d.t("Fermer", "Close"), box, d.window)
 	popup.SetOnClosed(func() {
+		e.paranoPhrase = ""
 		secret = ""
 		phrase.OnChanged = nil
 		phrase.SetText("")
@@ -740,8 +743,12 @@ func (e *encryptView) run(req vault.EncryptRequest) {
 		func(ctx context.Context, progress func(vault.Progress)) error {
 			return vault.Encrypt(ctx, req, progress)
 		},
-		func() { e.paranoPhrase = "" },
+		nil,
 		d.t("Coffre créé. Vos sources sont toujours à leur emplacement.", "Vault created. The source files are still in place."),
 		filepath.Dir(req.Destination),
+		func() {
+			req.Passphrase = ""
+			e.paranoPhrase = ""
+		},
 	)
 }

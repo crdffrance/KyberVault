@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"filippo.io/age"
 	"fyne.io/fyne/v2"
@@ -16,6 +17,39 @@ import (
 	"fyne.io/fyne/v2/widget"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
+
+func TestOperationCleanupRunsOnFailureAndCancellation(t *testing.T) {
+	for _, canceled := range []bool{false, true} {
+		name := "failure"
+		if canceled {
+			name = "cancellation"
+		}
+		t.Run(name, func(t *testing.T) {
+			app := test.NewApp()
+			t.Cleanup(app.Quit)
+			d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+			run := func(ctx context.Context, _ func(vault.Progress)) error {
+				if canceled {
+					<-ctx.Done()
+					return ctx.Err()
+				}
+				return errors.New("test failure")
+			}
+			d.start("working", run, nil, "", "", nil)
+			if canceled {
+				d.cancelOperation()
+			}
+			select {
+			case <-d.operationDone:
+			case <-time.After(5 * time.Second):
+				t.Fatal("terminal operation did not clean up")
+			}
+			if d.job != nil {
+				t.Fatal("cleanup ran before clearing the active operation")
+			}
+		})
+	}
+}
 
 func TestValidOutputName(t *testing.T) {
 	tests := []struct {

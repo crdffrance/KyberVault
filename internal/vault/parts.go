@@ -264,25 +264,11 @@ func (r *partsReader) Close() error {
 // the encryption tag remains the final authority for plaintext integrity.
 func openVaultArchive(name string, verifyHash bool) (io.ReadCloser, int64, error) {
 	if strings.HasSuffix(strings.ToLower(name), partsSuffix) {
-		recovery := filepath.Join(name, recoveryFileName)
-		if info, err := os.Lstat(recovery); err == nil {
-			if !info.Mode().IsRegular() || isLink(info) {
-				return nil, 0, errors.New("invalid recovery sidecar")
-			}
-			raw, size, err := openParts(name, false)
-			if err != nil {
-				return nil, 0, err
-			}
-			reader, err := openRecovered(raw, size, recovery)
-			if err != nil {
-				raw.Close()
-				return nil, 0, err
-			}
-			return reader, size, nil
-		} else if !errors.Is(err, os.ErrNotExist) {
+		raw, size, err := openParts(name, false)
+		if err != nil {
 			return nil, 0, err
 		}
-		return openParts(name, verifyHash)
+		return openSplitWithRecovery(raw, size, verifyHash)
 	}
 	file, err := openLocalFile(name)
 	if err != nil {
@@ -294,6 +280,24 @@ func openVaultArchive(name string, verifyHash bool) (io.ReadCloser, int64, error
 		return nil, 0, err
 	}
 	return file, info.Size(), nil
+}
+
+func openSplitWithRecovery(raw *partsReader, size int64, verifyHash bool) (io.ReadCloser, int64, error) {
+	recovery, err := openRegular(raw.root, recoveryFileName, nil)
+	if errors.Is(err, os.ErrNotExist) {
+		raw.verifyHash = verifyHash
+		return raw, size, nil
+	}
+	if err != nil {
+		raw.Close()
+		return nil, 0, err
+	}
+	reader, err := openRecovered(raw, size, recovery)
+	if err != nil {
+		raw.Close()
+		return nil, 0, err
+	}
+	return reader, size, nil
 }
 
 func splitArchive(ctx context.Context, destination *stage, req EncryptRequest, recipients []age.Recipient, sources []source, count *meter) error {
