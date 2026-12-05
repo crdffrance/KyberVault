@@ -6,16 +6,16 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-The latest numbered alpha is [v0.1.1-alpha.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.3). The archive options described below are available in builds from `main` and will enter the next numbered release after validation. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+The latest numbered alpha is [v0.1.1-alpha.4](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.4). It includes compression, split vaults with optional error correction, generated keyfiles, and configurable passphrase length. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-This alpha includes passphrase protection with the Parano and Ultra Parano cascades. It remains on the alpha update channel; a numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
+This alpha remains on the alpha update channel; a numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
 
-| System | `v0.1.1-alpha.3` asset |
+| System | `v0.1.1-alpha.4` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-alpha.3-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.3-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.3-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.3-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-alpha.4-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.4-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.4-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.4-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
