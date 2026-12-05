@@ -119,6 +119,8 @@ The engine and interface can be tested independently. The `docscreenshot` test r
 
 Every pull request and push to `main` runs uncached encryption/decryption tests on Windows, macOS Intel, macOS Apple Silicon, and Linux. The end-to-end tests cover all six protection and cascade combinations with mixed files, folders, empty and binary files, executable permissions, and size padding. Additional scenarios reject incorrect credentials, altered ciphertext, cancellation, and existing destinations; they also restore a signed Parano vault through its recovery key. Linux runs the suite under the race detector, and a weekly job fuzzes archive paths and encrypted headers. [CI workflow](.github/workflows/ci.yml) · [Fuzz workflow](.github/workflows/fuzz.yml)
 
+Every GitHub Actions job starts with [StepSecurity Harden-Runner](https://github.com/step-security/harden-runner) Community in audit mode. It monitors CI network and runtime activity on GitHub-hosted runners; it does not change the application's encryption or replace independent review. The action is pinned to a commit, and its insights appear in job summaries.
+
 [Automated test matrix, local commands, and remaining platform checks](docs/TESTING.md)
 
 The source code is licensed under Apache-2.0. The word-list attribution is in `NOTICE`. [License](LICENSE) · [Attribution](NOTICE)
