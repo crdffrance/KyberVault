@@ -344,11 +344,14 @@ func (r *restoreView) submitRestore() {
 		func(ctx context.Context, progress func(vault.Progress)) error {
 			return vault.Decrypt(ctx, req, progress)
 		},
+		nil,
+		r.desktop.t("Le coffre a été restauré dans le nouveau dossier.", "The vault was restored to the new folder."),
+		path,
 		func() {
+			req.Passphrase = ""
+			req.IdentityPassphrase = ""
 			r.passphrase.SetText("")
 			r.keyPassphrase.SetText("")
 		},
-		r.desktop.t("Le coffre a été restauré dans le nouveau dossier.", "The vault was restored to the new folder."),
-		path,
 	)
 }

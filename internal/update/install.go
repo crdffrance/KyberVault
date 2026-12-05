@@ -39,7 +39,7 @@ func Apply(dir, target, platform, tag, current string, build uint64) error {
 		if target != "/usr/bin/kybervault" {
 			return errors.New("unexpected Debian installation path")
 		}
-		if err := exec.Command("pkexec", "/usr/bin/dpkg", "-i", packagePath).Run(); err != nil {
+		if err := installDebianPackage(packagePath, a); err != nil {
 			return fmt.Errorf("Debian package installation failed: %w", err)
 		}
 		return exec.Command(target).Start()
@@ -130,7 +130,7 @@ func Launch(dir, executable, platform, tag string) error {
 		target = executable[:index+len(string(filepath.Separator)+"KyberVault.app")]
 	}
 	if platform == "linux-amd64-deb" {
-		if _, err := exec.LookPath("pkexec"); err != nil {
+		if info, err := os.Stat("/usr/bin/pkexec"); err != nil || !info.Mode().IsRegular() || info.Mode()&0o111 == 0 {
 			return errors.New("pkexec is required to install Debian updates")
 		}
 	} else {

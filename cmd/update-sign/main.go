@@ -15,10 +15,12 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 	"github.com/crdffrance/KyberVault/internal/update"
 )
 
 func main() {
+	memoryguard.ProtectProcess()
 	tag := flag.String("tag", "", "release tag")
 	generation := flag.Uint64("generation", 0, "GitHub Actions run number")
 	dir := flag.String("dist", "dist", "package directory")
@@ -30,7 +32,13 @@ func main() {
 }
 
 func sign(tag string, generation uint64, dir string) error {
-	seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(os.Getenv("UPDATE_SIGNING_SEED")))
+	encoded := os.Getenv("UPDATE_SIGNING_SEED")
+	if err := os.Unsetenv("UPDATE_SIGNING_SEED"); err != nil {
+		return err
+	}
+	seed, err := base64.StdEncoding.DecodeString(strings.TrimSpace(encoded))
+	encoded = ""
+	defer clear(seed)
 	if err != nil || len(seed) != mldsa.PrivateKeySize {
 		return errors.New("UPDATE_SIGNING_SEED must contain a base64-encoded ML-DSA-65 seed")
 	}

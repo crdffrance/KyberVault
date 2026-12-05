@@ -19,6 +19,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/crdffrance/KyberVault/internal/l10n"
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 	"github.com/crdffrance/KyberVault/internal/update"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
@@ -27,6 +28,7 @@ var Version = "dev"
 var BuildNumber = "0"
 
 func main() {
+	memoryguard.ProtectProcess()
 	version := flag.Bool("version", false, "show the version")
 	smokeTest := flag.Bool("smoke-test", false, "check that the desktop app starts")
 	applyUpdate := flag.Bool("apply-update", false, "apply a verified update")
@@ -287,6 +289,7 @@ func (d *desktop) start(
 	run func(context.Context, func(vault.Progress)) error,
 	onSuccess func(),
 	successMessage, folder string,
+	onDone func(),
 ) {
 	if d.job != nil || d.updating {
 		return
@@ -348,6 +351,9 @@ func (d *desktop) start(
 			d.progress.Hide()
 			d.metrics.Hide()
 			d.cancel.Hide()
+			if onDone != nil {
+				onDone()
+			}
 
 			if d.closeAfterJob {
 				d.window.Close()

@@ -105,11 +105,8 @@ type recoveredReader struct {
 	finished  bool
 }
 
-func openRecovered(input *partsReader, size int64, name string) (*recoveredReader, error) {
-	file, err := openLocalFile(name)
-	if err != nil {
-		return nil, err
-	}
+func openRecovered(input *partsReader, size int64, file *os.File) (*recoveredReader, error) {
+	var err error
 	info, err := file.Stat()
 	if err != nil {
 		file.Close()

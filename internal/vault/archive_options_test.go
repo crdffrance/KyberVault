@@ -2,11 +2,76 @@ package vault
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+func TestRecoverySidecarStaysWithPinnedPartsDirectory(t *testing.T) {
+	root := t.TempDir()
+	original := filepath.Join(root, "vault.kvparts")
+	if err := os.Mkdir(original, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	data := []byte("ciphertext fixture")
+	digest := sha256.Sum256(data)
+	index := partsIndex{Format: partsFormat, PartSize: minPartSize, Size: int64(len(data)), Parts: []partRecord{{Size: int64(len(data)), SHA256: hex.EncodeToString(digest[:])}}}
+	manifest, err := json.Marshal(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(original, partsManifest), manifest, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(original, partName(0)), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	parity, err := os.Create(filepath.Join(original, recoveryFileName))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := writeRecovery(t.Context(), bytes.NewReader(data), int64(len(data)), parity); err != nil {
+		parity.Close()
+		t.Fatal(err)
+	}
+	if err := parity.Close(); err != nil {
+		t.Fatal(err)
+	}
+	raw, size, err := openParts(original, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := filepath.Join(root, "moved.kvparts")
+	if err := os.Rename(original, moved); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(original, 0o700); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(original, recoveryFileName), []byte("wrong sidecar"), 0o600); err != nil {
+		raw.Close()
+		t.Fatal(err)
+	}
+	reader, _, err := openSplitWithRecovery(raw, size, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, readErr := io.ReadAll(reader)
+	if err := errors.Join(readErr, reader.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, data) {
+		t.Fatalf("recovery read %q instead of pinned vault bytes", got)
+	}
+}
 
 func TestCompressedArchiveModes(t *testing.T) {
 	root := t.TempDir()

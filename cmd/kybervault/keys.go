@@ -55,6 +55,7 @@ func (d *desktop) showKeyFileDialog() {
 			func() { d.encrypt.keyFile = path; d.encrypt.refresh() },
 			d.t("Fichier-clé créé. Conservez une copie séparée.", "Keyfile created. Keep a separate backup."),
 			filepath.Dir(path),
+			nil,
 		)
 	}
 	refresh()
@@ -145,6 +146,7 @@ func (d *desktop) createIdentity(path, passphrase string, recovery bool) {
 		func() { d.showPublicKey(publicKey, recovery) },
 		d.t("La sauvegarde chiffrée de la clé privée a été créée.", "The encrypted private key backup is ready."),
 		filepath.Dir(path),
+		func() { passphrase = "" },
 	)
 }
 
