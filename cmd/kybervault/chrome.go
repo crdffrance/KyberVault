@@ -111,32 +111,33 @@ func (c *workspaceChrome) showSelectionError(text string) {
 func brandHeader(d *desktop) fyne.CanvasObject {
 	logo := canvas.NewImageFromResource(brandLogo)
 	logo.FillMode = canvas.ImageFillContain
-	logo.SetMinSize(fyne.NewSize(54, 54))
-	title := widget.NewRichText(
-		&widget.TextSegment{
-			Text: "CRDF ",
-			Style: widget.RichTextStyle{
-				SizeName: theme.SizeNameHeadingText, TextStyle: fyne.TextStyle{Bold: true}, ColorName: theme.ColorNamePrimary,
-			},
+	logo.SetMinSize(fyne.NewSize(44, 44))
+	crdf := widget.NewRichText(&widget.TextSegment{
+		Text: "CRDF", Style: widget.RichTextStyle{
+			SizeName: theme.SizeNameHeadingText, TextStyle: fyne.TextStyle{Bold: true}, ColorName: theme.ColorNamePrimary,
 		},
-		&widget.TextSegment{
-			Text: "KyberVault", Style: widget.RichTextStyle{
-				SizeName: theme.SizeNameHeadingText, TextStyle: fyne.TextStyle{Bold: true},
-			},
-		},
-	)
-	subtitle := widget.NewRichText(&widget.TextSegment{
-		Text: d.t("Chiffrement de fichiers", "File encryption"), Style: widget.RichTextStyle{ColorName: theme.ColorNameDisabled},
 	})
-	brand := container.NewVBox(title, subtitle)
+	name := widget.NewRichText(&widget.TextSegment{
+		Text: "KyberVault", Style: widget.RichTextStyle{
+			SizeName: theme.SizeNameHeadingText, TextStyle: fyne.TextStyle{Bold: true},
+		},
+	})
+	brand := container.NewHBox(logo, workspaceInset(0, 0, 6, 0, container.NewHBox(crdf, name)))
 	website := widget.NewHyperlink("www.crdf.fr", &url.URL{Scheme: "https", Host: "www.crdf.fr", Path: "/"})
-	version := widget.NewLabelWithStyle(displayVersion(Version), fyne.TextAlignLeading, fyne.TextStyle{Bold: true})
+	version := widget.NewRichText(&widget.TextSegment{
+		Text: displayVersion(Version), Style: widget.RichTextStyle{
+			TextStyle: fyne.TextStyle{Bold: true}, ColorName: theme.ColorNameDisabled,
+		},
+	})
 	updates := widget.NewButton(d.t("Mises à jour", "Updates"), func() { d.checkUpdates(true) })
 	settings := widget.NewButtonWithIcon(d.t("Réglages", "Settings"), theme.SettingsIcon(), d.showSettingsDialog)
 	about := widget.NewButton(d.t("À propos", "About"), d.showAbout)
-	controls := container.NewVBox(container.NewHBox(version, website), container.NewHBox(updates, settings, about))
-	row := container.NewBorder(nil, nil, nil, controls, container.NewHBox(logo, workspaceInset(1, 0, 10, 0, brand)))
-	return container.NewVBox(workspaceInset(12, 6, 24, 24, row), widget.NewSeparator())
+	settings.Importance = widget.LowImportance
+	about.Importance = widget.LowImportance
+	controls := container.NewHBox(updates, settings, about)
+	meta := container.NewHBox(version, website)
+	row := container.NewBorder(nil, nil, brand, controls, container.NewCenter(meta))
+	return container.NewVBox(workspaceInset(8, 8, 20, 20, row), widget.NewSeparator())
 }
 
 func displayVersion(version string) string {

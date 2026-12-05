@@ -78,7 +78,7 @@ func main() {
 			})
 		})
 	}
-	w.Resize(fyne.NewSize(720, 600))
+	w.Resize(fyne.NewSize(860, 600))
 	if flag.NArg() != 0 && !*smokeTest {
 		d.acceptSelection(flag.Args())
 	}
