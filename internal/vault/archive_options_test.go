@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -50,6 +51,9 @@ func TestRecoverySidecarStaysWithPinnedPartsDirectory(t *testing.T) {
 	moved := filepath.Join(root, "moved.kvparts")
 	if err := os.Rename(original, moved); err != nil {
 		raw.Close()
+		if runtime.GOOS == "windows" {
+			t.Skipf("Windows keeps an open directory handle locked against renaming: %v", err)
+		}
 		t.Fatal(err)
 	}
 	if err := os.Mkdir(original, 0o700); err != nil {
