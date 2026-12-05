@@ -195,9 +195,9 @@ jobs:
             elif [[ $TAG == *-beta.* ]]; then
               cat >> "$RUNNER_TEMP/release-notes.md" <<'EOF'
 
-          This beta includes the security hardening described in the white paper. Install it manually when moving from v0.1.1-alpha.5: that older updater cannot discover beta tags. Keep your original files and verify that you can restore a sample vault before relying on it.
+          This beta includes the security hardening described in the white paper and a selectable Stable, Beta or Alpha update channel in Settings. From v0.1.1-alpha.5, first install the signed v0.1.1-alpha.6 bridge with Updates, restart, then check again for this beta. Keep your original files and verify that you can restore a sample vault before relying on it.
 
-          Cette bêta inclut les renforcements de sécurité décrits dans le livre blanc. Installez-la manuellement depuis v0.1.1-alpha.5 : son ancien vérificateur ne reconnaît pas les tags bêta. Conservez vos fichiers originaux et vérifiez la restauration d'un coffre d'essai avant de l'utiliser pour des données importantes.
+          Cette bêta inclut les renforcements de sécurité décrits dans le livre blanc et un choix de canal Stable, Bêta ou Alpha dans les Réglages. Depuis v0.1.1-alpha.5, installez d'abord la version relais signée v0.1.1-alpha.6 avec Mises à jour, redémarrez, puis recherchez cette bêta. Conservez vos fichiers originaux et vérifiez la restauration d'un coffre d'essai avant de l'utiliser pour des données importantes.
           EOF
             fi
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \

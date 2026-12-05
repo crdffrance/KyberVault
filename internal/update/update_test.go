@@ -158,6 +158,56 @@ func TestNoRollbackOrChannelSwitch(t *testing.T) {
 	}
 }
 
+func TestSelectedUpdateChannelsPreserveOrdering(t *testing.T) {
+	for _, tt := range []struct {
+		current, preference, candidate string
+		want                           bool
+	}{
+		{"v0.1.1-beta.1", "stable", "v0.1.1-beta.2", false},
+		{"v0.1.1-beta.1", "stable", "v0.1.1", true},
+		{"v0.1.1-beta.1", "beta", "v0.1.1-beta.2", true},
+		{"v0.1.1-beta.1", "beta", "v0.1.2-alpha.1", false},
+		{"v0.1.1-beta.1", "alpha", "v0.1.2-alpha.1", true},
+		{"v0.1.1-beta.1", "alpha", "v0.1.1-alpha.99", false},
+		{"v0.1.1", "alpha", "v0.1.1-beta.99", false},
+		{"v0.1.1", "alpha", "v0.1.2-alpha.1", true},
+		{"v0.1.1-beta.2", "bogus", "v0.1.2-alpha.1", false},
+		{"v0.1.1-beta.2", "bogus", "v0.1.2-beta.1", true},
+		{"dev", "alpha", "v0.1.2-alpha.1", false},
+	} {
+		got := NewerForChannel(tt.current, 1, testManifest(tt.candidate, 2), tt.preference)
+		if got != tt.want {
+			t.Errorf("NewerForChannel(%q, %q, %q) = %t, want %t", tt.current, tt.preference, tt.candidate, got, tt.want)
+		}
+	}
+	main := "main-" + strings.Repeat("a", 40)
+	otherMain := testManifest("main-"+strings.Repeat("b", 40), 2)
+	if EffectiveChannel(main, "alpha") != "main" || !NewerForChannel(main, 1, otherMain, "alpha") || NewerForChannel(main, 1, testManifest("v1.0.0", 2), "stable") {
+		t.Fatal("development builds must remain on their own channel")
+	}
+}
+
+func TestSelectedChannelFiltersGitHubReleaseFlags(t *testing.T) {
+	for _, tt := range []struct {
+		selected, tag    string
+		prerelease, want bool
+	}{
+		{"stable", "v0.1.1-beta.2", true, false},
+		{"stable", "v0.1.1", false, true},
+		{"beta", "v0.1.2-alpha.1", true, false},
+		{"beta", "v0.1.1-beta.2", true, true},
+		{"beta", "v0.1.1", false, true},
+		{"alpha", "v0.1.2-alpha.1", true, true},
+		{"alpha", "v0.1.1", false, true},
+		{"alpha", "v0.1.1", true, false},
+	} {
+		got := releaseMatchesChannel(tt.selected, release{Tag: tt.tag, Prerelease: tt.prerelease})
+		if got != tt.want {
+			t.Errorf("releaseMatchesChannel(%q, %q, prerelease=%t) = %t, want %t", tt.selected, tt.tag, tt.prerelease, got, tt.want)
+		}
+	}
+}
+
 func TestReleaseChannelFlags(t *testing.T) {
 	for _, tt := range []struct {
 		installed string

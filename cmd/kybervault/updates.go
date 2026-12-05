@@ -41,11 +41,15 @@ func (d *desktop) checkUpdates(manual bool) {
 		}
 		return
 	}
+	selectedChannel := preferredUpdateChannel(d.preferences)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 		defer cancel()
-		candidate, err := update.Check(ctx, Version, build, platform)
+		candidate, err := update.CheckForChannel(ctx, Version, build, platform, selectedChannel)
 		fyne.Do(func() {
+			if selectedChannel != preferredUpdateChannel(d.preferences) {
+				return
+			}
 			if err != nil {
 				if manual {
 					d.showError(fmt.Errorf("update check failed: %w", err))
@@ -78,7 +82,7 @@ func (d *desktop) checkUpdates(manual bool) {
 }
 
 func (d *desktop) installUpdate(candidate *update.Candidate, executable string) {
-	if d.job != nil || d.updating {
+	if d.job != nil || d.updating || candidate == nil || candidate.Channel != preferredUpdateChannel(d.preferences) {
 		return
 	}
 	d.updating = true
@@ -90,7 +94,7 @@ func (d *desktop) installUpdate(candidate *update.Candidate, executable string) 
 		defer cancel()
 		dir, err := update.Download(ctx, candidate)
 		if err == nil {
-			err = update.Launch(dir, executable, candidate.Asset.Platform, candidate.Manifest.Tag)
+			err = update.LaunchForChannel(dir, executable, candidate.Asset.Platform, candidate.Manifest.Tag, candidate.Channel)
 			if err != nil {
 				os.RemoveAll(dir)
 			}
