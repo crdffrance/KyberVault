@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
 	"github.com/crdffrance/KyberVault/internal/vault"
 )
@@ -33,18 +32,14 @@ func TestFailedRestoreClearsEnteredPassphrases(t *testing.T) {
 		t.Fatal("restore could not start with the supplied dummy credentials")
 	}
 	r.submitRestore()
-	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) {
-		cleared := false
-		fyne.DoAndWait(func() {
-			cleared = d.job == nil && r.passphrase.Text == "" && r.keyPassphrase.Text == ""
-		})
-		if cleared {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
+	select {
+	case <-d.operationDone:
+	case <-time.After(5 * time.Second):
+		t.Fatal("restoration did not finish")
 	}
-	t.Fatal("failed restoration retained its passphrase fields")
+	if d.job != nil || r.passphrase.Text != "" || r.keyPassphrase.Text != "" {
+		t.Fatal("failed restoration retained its passphrase fields")
+	}
 }
 
 func TestUnsignedVaultRequiresExplicitAcknowledgement(t *testing.T) {

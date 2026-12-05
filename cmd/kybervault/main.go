@@ -111,6 +111,7 @@ type desktop struct {
 	cancel        *widget.Button
 	reveal        *widget.Button
 	job           *operation
+	operationDone chan struct{}
 	progressRate  progressTracker
 	closeAfterJob bool
 	updating      bool
@@ -297,6 +298,8 @@ func (d *desktop) start(
 	ctx, cancel := context.WithCancel(context.Background())
 	job := &operation{cancel: cancel}
 	d.job = job
+	d.operationDone = make(chan struct{})
+	done := d.operationDone
 	d.status.SetText(message)
 	d.progressRate = progressTracker{}
 	d.metrics.Hide()
@@ -344,6 +347,7 @@ func (d *desktop) start(
 			})
 		})
 		fyne.Do(func() {
+			defer close(done)
 			cancel()
 			d.job = nil
 			d.working.Stop()
@@ -354,7 +358,6 @@ func (d *desktop) start(
 			if onDone != nil {
 				onDone()
 			}
-
 			if d.closeAfterJob {
 				d.window.Close()
 				return
