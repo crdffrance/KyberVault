@@ -42,11 +42,12 @@ const (
 const publicKeyBase64 = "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"
 
 var (
-	mainTag   = regexp.MustCompile(`^main-[0-9a-f]{40}$`)
-	stableTag = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
-	alphaTag  = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)$`)
-	betaTag   = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.([1-9][0-9]*)$`)
-	sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	errNotFound = errors.New("update resource not found")
+	mainTag     = regexp.MustCompile(`^main-[0-9a-f]{40}$`)
+	stableTag   = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$`)
+	alphaTag    = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-alpha\.([1-9][0-9]*)$`)
+	betaTag     = regexp.MustCompile(`^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)-beta\.([1-9][0-9]*)$`)
+	sha256Hex   = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 type Asset struct {
@@ -138,6 +139,7 @@ type Candidate struct {
 	Raw       []byte
 	Signature []byte
 	Asset     Asset
+	Channel   string
 }
 
 func channel(version string) string {
@@ -154,6 +156,22 @@ func channel(version string) string {
 		return "stable"
 	}
 	return ""
+}
+
+// EffectiveChannel returns the selected update channel, or the installed
+// version's channel when no valid preference has been saved. Development
+// builds cannot safely switch to numbered releases automatically.
+func EffectiveChannel(version, preference string) string {
+	installed := channel(version)
+	if installed == "main" || installed == "" {
+		return installed
+	}
+	switch preference {
+	case "stable", "beta", "alpha":
+		return preference
+	default:
+		return installed
+	}
 }
 
 type releaseVersion struct {
@@ -209,31 +227,43 @@ func laterRelease(candidate, current string) bool {
 	return next.stage != 2 && next.sequence > old.sequence
 }
 
-func newer(current string, build uint64, candidate Manifest) bool {
-	switch channel(current) {
+func channelAllows(selected, candidate string) bool {
+	switch selected {
 	case "main":
-		return mainTag.MatchString(candidate.Tag) && candidate.Generation > build
-	case "alpha":
-		if channel(candidate.Tag) != "alpha" && channel(candidate.Tag) != "beta" && channel(candidate.Tag) != "stable" {
-			return false
-		}
-		return laterRelease(candidate.Tag, current)
-	case "beta":
-		if channel(candidate.Tag) != "beta" && channel(candidate.Tag) != "stable" {
-			return false
-		}
-		return laterRelease(candidate.Tag, current)
+		return candidate == "main"
 	case "stable":
-		if !stableTag.MatchString(candidate.Tag) {
-			return false
-		}
-		return laterRelease(candidate.Tag, current)
+		return candidate == "stable"
+	case "beta":
+		return candidate == "beta" || candidate == "stable"
+	case "alpha":
+		return candidate == "alpha" || candidate == "beta" || candidate == "stable"
+	default:
+		return false
 	}
-	return false
+}
+
+func newerForChannel(current string, build uint64, candidate Manifest, preference string) bool {
+	selected := EffectiveChannel(current, preference)
+	if !channelAllows(selected, channel(candidate.Tag)) {
+		return false
+	}
+	if selected == "main" {
+		return candidate.Generation > build
+	}
+	return laterRelease(candidate.Tag, current)
+}
+
+func newer(current string, build uint64, candidate Manifest) bool {
+	return newerForChannel(current, build, candidate, "")
 }
 
 func Newer(current string, build uint64, candidate Manifest) bool {
 	return newer(current, build, candidate)
+}
+
+// NewerForChannel enforces both the chosen channel and strict version ordering.
+func NewerForChannel(current string, build uint64, candidate Manifest, preference string) bool {
+	return newerForChannel(current, build, candidate, preference)
 }
 
 func Platform(executable string) (string, error) {
@@ -287,6 +317,9 @@ func get(ctx context.Context, c *http.Client, address string, limit int64) ([]by
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, errNotFound
+	}
 	if resp.StatusCode != http.StatusOK || resp.ContentLength > limit {
 		return nil, fmt.Errorf("update server returned HTTP %d or oversized content", resp.StatusCode)
 	}
@@ -301,17 +334,8 @@ func releaseMatchesChannel(installed string, r release) bool {
 	if r.Draft {
 		return false
 	}
-	switch installed {
-	case "main":
-		return r.Prerelease && channel(r.Tag) == "main"
-	case "alpha":
-		return (r.Prerelease && (channel(r.Tag) == "alpha" || channel(r.Tag) == "beta")) || (!r.Prerelease && channel(r.Tag) == "stable")
-	case "beta":
-		return (r.Prerelease && channel(r.Tag) == "beta") || (!r.Prerelease && channel(r.Tag) == "stable")
-	case "stable":
-		return !r.Prerelease && channel(r.Tag) == "stable"
-	}
-	return false
+	kind := channel(r.Tag)
+	return channelAllows(installed, kind) && (r.Prerelease == (kind != "stable"))
 }
 
 func listReleases(ctx context.Context, c *http.Client, endpoint string) ([]release, error) {
@@ -340,20 +364,30 @@ func listReleases(ctx context.Context, c *http.Client, endpoint string) ([]relea
 	return releases, nil
 }
 
-// Check discovers the newest cryptographically authenticated release in the installed channel.
+// Check discovers the newest cryptographically authenticated release in the
+// installed version's default channel.
 func Check(ctx context.Context, version string, build uint64, platform string) (*Candidate, error) {
-	installedChannel := channel(version)
-	if installedChannel == "" {
+	return CheckForChannel(ctx, version, build, platform, "")
+}
+
+// CheckForChannel discovers releases on the selected channel while keeping
+// development and numbered versions separate and rejecting version rollback.
+func CheckForChannel(ctx context.Context, version string, build uint64, platform, preference string) (*Candidate, error) {
+	selected := EffectiveChannel(version, preference)
+	if selected == "" {
 		return nil, nil
 	}
 	c := client()
 	endpoint := apiURL
-	if installedChannel == "stable" {
+	if selected == "stable" {
 		endpoint = stableAPIURL
 	}
 	var releases []release
-	if installedChannel == "stable" {
+	if selected == "stable" {
 		data, err := get(ctx, c, endpoint, maxReleasePage)
+		if errors.Is(err, errNotFound) {
+			return nil, nil // No stable GitHub Release has been published yet.
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -374,7 +408,7 @@ func Check(ctx context.Context, version string, build uint64, platform string) (
 	}
 	var best *Candidate
 	for _, r := range releases {
-		if !releaseMatchesChannel(installedChannel, r) {
+		if !releaseMatchesChannel(selected, r) {
 			continue
 		}
 		hasManifest, hasSignature := false, false
@@ -394,16 +428,16 @@ func Check(ctx context.Context, version string, build uint64, platform string) (
 			continue
 		}
 		m, err := Verify(raw, sig)
-		if err != nil || m.Tag != r.Tag || !newer(version, build, m) {
+		if err != nil || m.Tag != r.Tag || !newerForChannel(version, build, m, selected) {
 			continue
 		}
 		a, err := m.ForPlatform(platform)
 		if err != nil {
 			continue
 		}
-		if best == nil || (installedChannel == "main" && m.Generation > best.Manifest.Generation) ||
-			(installedChannel != "main" && laterRelease(m.Tag, best.Manifest.Tag)) {
-			best = &Candidate{Manifest: m, Raw: raw, Signature: sig, Asset: a}
+		if best == nil || (selected == "main" && m.Generation > best.Manifest.Generation) ||
+			(selected != "main" && laterRelease(m.Tag, best.Manifest.Tag)) {
+			best = &Candidate{Manifest: m, Raw: raw, Signature: sig, Asset: a, Channel: selected}
 		}
 	}
 	return best, nil

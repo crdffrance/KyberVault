@@ -17,6 +17,12 @@ import (
 // Apply is called by a separate copy of the running executable after the user
 // approved installation. It authenticates the staged files again before use.
 func Apply(dir, target, platform, tag, current string, build uint64) error {
+	return ApplyForChannel(dir, target, platform, tag, current, build, "")
+}
+
+// ApplyForChannel repeats the signed package and channel checks in the update
+// helper after the application has closed.
+func ApplyForChannel(dir, target, platform, tag, current string, build uint64, preference string) error {
 	m, a, err := VerifyFiles(dir, platform)
 	if err != nil {
 		return err
@@ -24,7 +30,7 @@ func Apply(dir, target, platform, tag, current string, build uint64) error {
 	if m.Tag != tag {
 		return errors.New("the staged update has a different release tag")
 	}
-	if !Newer(current, build, m) {
+	if !NewerForChannel(current, build, m, preference) {
 		return errors.New("the staged update is not newer than this installation")
 	}
 	resolved, err := filepath.EvalSymlinks(target)
@@ -116,6 +122,12 @@ func Apply(dir, target, platform, tag, current string, build uint64) error {
 // Launch copies the current executable to a private helper so the installed
 // executable can be replaced after the GUI process exits.
 func Launch(dir, executable, platform, tag string) error {
+	return LaunchForChannel(dir, executable, platform, tag, "")
+}
+
+// LaunchForChannel forwards the user's channel choice to the verified update
+// helper, which independently enforces it before replacing the installation.
+func LaunchForChannel(dir, executable, platform, tag, preference string) error {
 	m, _, err := VerifyFiles(dir, platform)
 	if err != nil || m.Tag != tag {
 		return errors.New("the staged update could not be authenticated")
@@ -148,7 +160,7 @@ func Launch(dir, executable, platform, tag string) error {
 		return err
 	}
 	command := exec.Command(helper, "--apply-update", "--update-dir", dir, "--update-target", target,
-		"--update-platform", platform, "--update-tag", tag)
+		"--update-platform", platform, "--update-tag", tag, "--update-channel", preference)
 	return command.Start()
 }
 
