@@ -119,6 +119,8 @@ Le moteur et l’interface se testent séparément. Le test `docscreenshot` prod
 
 Chaque pull request et push sur `main` exécute sans cache les tests de chiffrement et déchiffrement sur Windows, macOS Intel, macOS Apple Silicon et Linux. Les tests de bout en bout couvrent les six combinaisons de protection et de cascade avec fichiers, dossiers, fichiers vides et binaires, droits d’exécution et arrondi de taille. D’autres scénarios rejettent les mauvais secrets, les coffres altérés, l’annulation et les destinations existantes ; ils restaurent aussi un coffre Parano signé avec sa clé de secours. Linux exécute les tests avec le détecteur de concurrence, et une tâche hebdomadaire soumet les chemins d’archive et en-têtes chiffrés au fuzzing. [Workflow CI](.github/workflows/ci.yml) · [Workflow fuzz](.github/workflows/fuzz.yml)
 
+Chaque job GitHub Actions commence par [StepSecurity Harden-Runner](https://github.com/step-security/harden-runner) Community en mode audit. Il surveille le réseau et l’activité des jobs sur les runners hébergés par GitHub ; il ne modifie pas le chiffrement de l’application et ne remplace pas une revue indépendante. L’action est figée sur un commit et ses observations sont accessibles dans les résumés des jobs.
+
 [Matrice de tests automatisés, commandes locales et contrôles de plateforme restants](docs/TESTING.fr.md)
 
 Le code source est sous licence Apache-2.0. L’attribution de la liste de mots est dans `NOTICE`. [Licence](LICENSE) · [Attribution](NOTICE)
