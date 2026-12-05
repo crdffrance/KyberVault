@@ -8,7 +8,7 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 The first beta is [v0.1.1-beta.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.1). It includes the [security hardening review](docs/SECURITY_REVIEW_2026-12-05.md), secret-lifetime improvements, and verified-update installer hardening. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-Beta releases remain on the numbered update channel; they do not automatically switch to `main` development builds. **Install this first beta manually if you are running v0.1.1-alpha.5:** that older updater does not recognize beta tags. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
+Beta releases remain on the numbered update channel; they do not automatically switch to `main` development builds. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.1-beta.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.1). The old alpha.5 updater cannot recognize beta tags directly. Manual installation of beta.1 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
 
 | System | `v0.1.1-beta.1` asset |
 |---|---|
