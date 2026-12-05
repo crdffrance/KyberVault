@@ -6,22 +6,22 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-The latest numbered alpha is [v0.1.1-alpha.4](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.4). It includes compression, split vaults with optional error correction, generated keyfiles, and configurable passphrase length. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+The latest numbered alpha is [v0.1.1-alpha.5](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.5). It adds Settings for language, appearance, and startup update checks to the previous compression, split-vault, error-correction, keyfile, and passphrase features. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
 This alpha remains on the alpha update channel; a numbered alpha does not automatically switch to the `main` development channel. Protected `vX.Y.Z-alpha.N` and `vX.Y.Z` tags publish alpha and stable versions respectively.
 
-| System | `v0.1.1-alpha.4` asset |
+| System | `v0.1.1-alpha.5` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-alpha.4-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.4-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.4-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.4-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-alpha.5-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-alpha.5-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-alpha.5-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-alpha.5-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
 ## Automatic updates
 
-CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases update to newer alpha releases or a newer stable release, and stable releases update to newer stable releases. You can also click **Updates** in the window header or use **Updates → Check for updates** in the menu bar. On macOS, the menu bar is at the top of the screen, outside the app window. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
+By default, CRDF KyberVault checks GitHub Releases after startup and offers a newer build from its channel: `main` prereleases update to newer `main` prereleases, alpha releases update to newer alpha releases or a newer stable release, and stable releases update to newer stable releases. Turn off **Settings → Check when the app opens** to disable the startup network check. You can still check manually with **Updates** in the window header or **Updates → Check for updates** in the menu bar. On macOS, the menu bar is at the top of the screen, outside the app window. Installation starts only after you choose **Install**. The app verifies an ML-DSA-65 signature over the release manifest, checks the downloaded package's SHA-256 digest and size, then checks them again before replacing the installed application. Unsigned releases are ignored. Update checks never upload your vaults or keys.
 
 Windows replaces the standalone `.exe`; macOS replaces `KyberVault.app` and verifies its bundle signature; Linux updates a portable binary or invokes the system's `pkexec`/`dpkg` flow for a `.deb` installation. The installation location must be writable, or the system must grant the required package-manager permission. The update signature is independent of Apple Developer ID and Windows Authenticode, so operating-system trust warnings can still appear. [Updater key setup and limitations](packaging/README.md#automatic-update-signing)
 
@@ -33,7 +33,11 @@ These captures are rendered from the current `main` interface with sample files 
 
 **One workspace for files, folders, and encrypted archives.**
 
-![CRDF KyberVault welcome screen with the version, Updates and About buttons, and file and folder selection](docs/screenshots/home-en.png)
+![CRDF KyberVault welcome screen with the version, Updates, Settings and About buttons, and file and folder selection](docs/screenshots/home-en.png)
+
+**Settings let you choose the interface language and appearance, and control startup update checks.**
+
+![CRDF KyberVault Settings dialog with language, appearance and the default-enabled startup update checkbox](docs/screenshots/settings-en.png)
 
 **Post-quantum encryption with the optional Parano cascade and archive options.**
 
@@ -55,7 +59,7 @@ These captures are rendered from the current `main` interface with sample files 
 
 Drop files and folders into the window or select them with the file pickers. CRDF KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. Archive creation is automatic: files, folders, and binary executables are combined into one encrypted vault without a separate archive switch. The vault preserves the directory structure and empty folders. On Unix systems, restored executables retain an owner-only execute permission. Symlinks and special files are not included.
 
-With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, `report.pdf.tar.age.pgp` in Parano mode, or `report.pdf.tar.age.pgp.ascon` in Ultra Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header; click **About** there for the full version and build number. The same dialog is available from **Help → About KyberVault** in the menu bar.
+With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, `report.pdf.tar.age.pgp` in Parano mode, or `report.pdf.tar.age.pgp.ascon` in Ultra Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header; click **About** there for the full version and build number. The same dialog is available from **Help → About KyberVault** in the menu bar. Open **Settings** in the header or **Settings → Preferences** in the menu bar to choose English or French, follow the system light/dark appearance or override it, and control the startup update check. Changes are saved for the next launch.
 
 During encryption, decryption, and generation of recovery data, the status area shows processed data, progress, transfer speed and an estimated time left. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
 
@@ -111,7 +115,7 @@ go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-The engine and interface can be tested independently. The `docscreenshot` test renders all ten documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
+The engine and interface can be tested independently. The `docscreenshot` test renders all twelve documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
 
 Every pull request and push to `main` runs uncached encryption/decryption tests on Windows, macOS Intel, macOS Apple Silicon, and Linux. The end-to-end tests cover all six protection and cascade combinations with mixed files, folders, empty and binary files, executable permissions, and size padding. Additional scenarios reject incorrect credentials, altered ciphertext, cancellation, and existing destinations; they also restore a signed Parano vault through its recovery key. Linux runs the suite under the race detector, and a weekly job fuzzes archive paths and encrypted headers. [CI workflow](.github/workflows/ci.yml) · [Fuzz workflow](.github/workflows/fuzz.yml)
 
