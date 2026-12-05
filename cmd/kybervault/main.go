@@ -309,7 +309,7 @@ func (d *desktop) start(
 				select {
 				case <-ticker.C:
 					fyne.Do(func() {
-						if d.job == job && d.progressRate.phase == "process" {
+						if d.job == job && dataPhase(d.progressRate.phase) {
 							d.refreshMetrics(d.progressRate.lastProgress, time.Now())
 						}
 					})
@@ -383,10 +383,12 @@ func (d *desktop) displayProgress(update vault.Progress) {
 		d.status.SetText(d.t("Préparation…", "Preparing…"))
 	case "process":
 		d.status.SetText(d.t("Traitement des données…", "Processing data…"))
+	case "recovery":
+		d.status.SetText(d.t("Création de la correction d’erreurs…", "Creating error correction data…"))
 	case "verify":
 		d.status.SetText(d.t("Vérification et finalisation…", "Verifying and finalizing…"))
 	}
-	if update.Total > 0 && update.Phase == "process" {
+	if update.Total > 0 && dataPhase(update.Phase) {
 		d.working.Stop()
 		d.working.Hide()
 		d.progress.SetValue(min(1, max(0, float64(update.Processed)/float64(update.Total))))

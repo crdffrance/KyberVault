@@ -117,6 +117,33 @@ func TestPassphraseCanSelectEitherCascade(t *testing.T) {
 	}
 }
 
+func TestArchiveOptionsUpdateDestinationAndCredentialControls(t *testing.T) {
+	app := test.NewApp()
+	t.Cleanup(app.Quit)
+	d := newDesktop(app.NewWindow("KyberVault"), app.Preferences())
+	file := writeSelectionFile(t, filepath.Join(t.TempDir(), "document.txt"), nil)
+	d.acceptSelection([]string{file})
+	e := d.encrypt
+	e.setProtectionMode(vault.ModePassphrase)
+	if !e.keyFileBox.Visible() {
+		t.Fatal("passphrase mode should offer the optional keyfile")
+	}
+	e.split.SetSelected("1 GiB")
+	e.recovery.SetChecked(true)
+	e.compression.SetChecked(true)
+	if e.splitSize() != 1<<30 || !e.recovery.Checked || !e.compression.Checked || e.output.suffix.Text != ".tar.age.kvparts" {
+		t.Fatal("split, recovery and compression controls were not applied")
+	}
+	e.split.SetSelected(d.t("Un seul fichier", "One file"))
+	if e.recovery.Checked || e.output.suffix.Text != ".tar.age" {
+		t.Fatal("turning off parts must turn off recovery")
+	}
+	e.setProtectionMode(vault.ModeHybrid)
+	if e.keyFileBox.Visible() {
+		t.Fatal("public-key protection should not offer a passphrase keyfile")
+	}
+}
+
 func walkDialog(obj fyne.CanvasObject, visit func(fyne.CanvasObject)) {
 	visit(obj)
 	switch obj := obj.(type) {

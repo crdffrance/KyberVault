@@ -79,6 +79,22 @@ func TestResolveSelectionRecognizesArchiveModes(t *testing.T) {
 	}
 }
 
+func TestResolveSelectionRecognizesSplitVaultDirectory(t *testing.T) {
+	root := t.TempDir()
+	source := writeSelectionFile(t, filepath.Join(root, "document.txt"), []byte("contents"))
+	archive := filepath.Join(root, "document.tar.age.kvparts")
+	if err := vault.Encrypt(t.Context(), vault.EncryptRequest{
+		Sources: []string{source}, Destination: archive, Mode: vault.ModePassphrase,
+		Passphrase: "split selection phrase", SplitSize: 1 << 20,
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	selection, err := resolveSelection([]string{archive})
+	if err != nil || selection.archive != archive || selection.mode != vault.ModePassphrase {
+		t.Fatalf("split selection = %+v, %v", selection, err)
+	}
+}
+
 func TestResolveSelectionClassifiesArchiveNamedDirectoryAsSource(t *testing.T) {
 	root := t.TempDir()
 	folder := filepath.Join(root, "dossier.tar.age.pgp")

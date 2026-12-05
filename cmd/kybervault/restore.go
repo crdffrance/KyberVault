@@ -26,6 +26,12 @@ type restoreView struct {
 	archiveLabel    *widget.Label
 	removeArchive   *widget.Button
 	mode            vault.Mode
+	requiresKeyFile bool
+	keyFile         string
+	keyFileBox      *fyne.Container
+	keyFileLabel    *widget.Label
+	keyFileButton   *widget.Button
+	keyFileClear    *widget.Button
 	passphrase      *widget.Entry
 	passphraseBox   *fyne.Container
 	key             string
@@ -61,6 +67,20 @@ func newRestoreView(d *desktop) *restoreView {
 	r.passphrase = widget.NewPasswordEntry()
 	r.passphrase.OnChanged = func(string) { r.refresh() }
 	r.passphraseBox = field(d.t("Phrase du coffre", "Vault passphrase"), r.passphrase)
+	r.keyFileLabel = pathLabel(d.t("Fichier-clé requis", "Keyfile required"))
+	r.keyFileButton = widget.NewButton(d.t("Choisir le fichier-clé", "Choose keyfile"), func() {
+		d.pickFile(d.t("Choisir le fichier-clé du coffre", "Choose the vault keyfile"), func(path string) {
+			r.keyFile = path
+			r.keyFileLabel.SetText(filepath.Base(path))
+			r.refresh()
+		})
+	})
+	r.keyFileClear = widget.NewButton(d.t("Retirer", "Remove"), func() {
+		r.keyFile = ""
+		r.keyFileLabel.SetText(d.t("Fichier-clé requis", "Keyfile required"))
+		r.refresh()
+	})
+	r.keyFileBox = field(d.t("Second facteur", "Second factor"), container.NewBorder(nil, nil, nil, container.NewHBox(r.keyFileButton, r.keyFileClear), r.keyFileLabel))
 	r.keyLabel = pathLabel(d.t("Clé privée", "Private key"))
 	r.keyButton = widget.NewButton(d.t("Choisir la clé", "Choose key"), r.chooseKey)
 	r.keyClear = widget.NewButton(d.t("Retirer la clé", "Remove key"), func() {
@@ -98,7 +118,7 @@ func newRestoreView(d *desktop) *restoreView {
 	r.submit.Importance = widget.HighImportance
 	r.actionHint = wrappingLabel("")
 	r.action = container.NewBorder(nil, nil, nil, r.submit, r.actionHint)
-	r.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(r.passphraseBox, r.keyBox, r.signingBox, r.destination)))
+	r.content = vaultCard("", workspaceInset(8, 8, 8, 8, container.NewVBox(r.passphraseBox, r.keyFileBox, r.keyBox, r.signingBox, r.destination)))
 	r.refresh()
 	return r
 }
@@ -115,12 +135,18 @@ func (r *restoreView) useArchive(path string, mode vault.Mode) {
 		r.desktop.showError(err)
 		return
 	}
-	if path == r.archive && mode == r.mode && signed == r.hasSignature {
+	requiresKeyFile, err := vault.RequiresKeyFile(path)
+	if err != nil && !os.IsNotExist(err) {
+		r.desktop.showError(err)
+		return
+	}
+	if path == r.archive && mode == r.mode && signed == r.hasSignature && requiresKeyFile == r.requiresKeyFile {
 		return
 	}
 	r.clearArchive()
 	r.archive, r.mode = path, mode
 	r.hasSignature = signed
+	r.requiresKeyFile = requiresKeyFile
 	if !signed {
 		r.signingLabel.SetText(r.desktop.t("Aucune signature .sig trouvée. Si vous en attendiez une, ne déchiffrez pas ce coffre.",
 			"No .sig signature found. If you expected one, do not decrypt this vault."))
@@ -135,6 +161,8 @@ func (r *restoreView) useArchive(path string, mode vault.Mode) {
 func (r *restoreView) clearArchive() {
 	r.archive, r.mode = "", ""
 	r.hasSignature, r.signingPublic = false, ""
+	r.requiresKeyFile, r.keyFile = false, ""
+	r.keyFileLabel.SetText(r.desktop.t("Fichier-clé requis", "Keyfile required"))
 	r.signingConfirm.SetChecked(false)
 	r.unsignedConfirm.SetChecked(false)
 	r.signingLabel.SetText(r.desktop.t("Coffre signé · choisissez la clé publique du signataire", "Signed vault · choose the signer's public key"))
@@ -152,6 +180,10 @@ func (r *restoreView) clearArchive() {
 
 func (r *restoreView) restoreFolderName(name string) string {
 	lower := strings.ToLower(name)
+	if strings.HasSuffix(lower, ".kvparts") {
+		name = name[:len(name)-len(".kvparts")]
+		lower = strings.ToLower(name)
+	}
 	for _, suffix := range []string{".tar.age.pgp.ascon", ".tar.age.pgp", ".tar.age", ".age.pgp.ascon", ".age.pgp", ".age", ".pgp"} {
 		if strings.HasSuffix(lower, suffix) {
 			name = name[:len(name)-len(suffix)]
@@ -231,13 +263,15 @@ func (r *restoreView) updateKeyLabel() {
 
 func (r *restoreView) refresh() {
 	busy := r.desktop.job != nil
-	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyButton, r.keyClear, r.keyPassphrase, r.signingButton, r.signingConfirm, r.unsignedConfirm, r.outputToggle)
+	setEnabled(!busy, r.removeArchive, r.passphrase, r.keyFileButton, r.keyFileClear, r.keyButton, r.keyClear, r.keyPassphrase, r.signingButton, r.signingConfirm, r.unsignedConfirm, r.outputToggle)
 	r.output.setEnabled(!busy)
 	needsPassphrase := r.mode == vault.ModePassphrase || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano
 	needsKey := r.mode == vault.ModeHybrid
 	optionalKey := r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano
 	setVisible(r.selection, r.archive != "")
 	setVisible(r.passphraseBox, needsPassphrase)
+	setVisible(r.keyFileBox, r.requiresKeyFile)
+	setVisible(r.keyFileClear, r.keyFile != "")
 	setVisible(r.keyBox, needsKey || optionalKey)
 	setVisible(r.keyHint, optionalKey)
 	setVisible(r.keyClear, r.key != "")
@@ -265,6 +299,8 @@ func (r *restoreView) refresh() {
 		invalid = r.desktop.t("Choisissez un coffre.", "Choose a vault.")
 	case needsPassphrase && r.passphrase.Text == "":
 		invalid = r.desktop.t("Saisissez la phrase du coffre.", "Enter the vault passphrase.")
+	case r.requiresKeyFile && r.keyFile == "":
+		invalid = r.desktop.t("Sélectionnez le fichier-clé du coffre.", "Choose the vault keyfile.")
 	case (needsKey && r.key == "") || (r.key != "" && r.keyPassphrase.Text == ""):
 		invalid = r.desktop.t("Sélectionnez la sauvegarde de clé et saisissez sa phrase.", "Select the key backup and enter its passphrase.")
 	case r.hasSignature && (r.signingPublic == "" || !r.signingConfirm.Checked):
@@ -295,6 +331,9 @@ func (r *restoreView) submitRestore() {
 	}
 	if r.mode == vault.ModePassphrase || r.mode == vault.ModeParano || r.mode == vault.ModeUltraParano {
 		req.Passphrase = r.passphrase.Text
+	}
+	if r.requiresKeyFile {
+		req.KeyFile = r.keyFile
 	}
 	if r.key != "" {
 		req.IdentityFile = r.key

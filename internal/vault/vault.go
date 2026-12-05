@@ -3,9 +3,11 @@ package vault
 
 import (
 	"bufio"
+	"compress/zlib"
 	"context"
 	"errors"
 	"io"
+	"strings"
 
 	"filippo.io/age"
 	"github.com/crdffrance/KyberVault/internal/l10n"
@@ -30,6 +32,10 @@ type EncryptRequest struct {
 	Recipient   string
 	Recipients  []string // Additional post-quantum recipients, such as an offline recovery key.
 	PadSize     bool
+	Compress    bool
+	SplitSize   int64  // Zero writes one file; otherwise a .kvparts directory.
+	Recovery    bool   // Add Reed–Solomon repair data inside a split vault.
+	KeyFile     string // Generated keyfile required together with a passphrase.
 }
 
 type DecryptRequest struct {
@@ -38,17 +44,28 @@ type DecryptRequest struct {
 	Passphrase         string
 	IdentityFile       string
 	IdentityPassphrase string
+	KeyFile            string
 	SignaturePublicKey string // A trusted, independently obtained ML-DSA-65 public key.
 }
 
 // Inspect identifies a supported envelope from its header without unlocking it.
 func Inspect(name string) (Mode, error) {
-	file, err := openLocalFile(name)
+	file, _, err := openVaultArchive(name, true)
 	if err != nil {
 		return "", err
 	}
 	defer file.Close()
-	return inspect(bufio.NewReader(file))
+	mode, _, err := inspectEnvelope(bufio.NewReader(file))
+	return mode, err
+}
+
+func inspectEnvelope(reader *bufio.Reader) (Mode, bool, error) {
+	required, err := readKeyfileHeader(reader)
+	if err != nil {
+		return "", false, err
+	}
+	mode, err := inspect(reader)
+	return mode, required, err
 }
 
 func inspect(reader *bufio.Reader) (Mode, error) {
@@ -96,6 +113,15 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 	if err != nil {
 		return err
 	}
+	if req.SplitSize != 0 && !strings.HasSuffix(strings.ToLower(target), partsSuffix) {
+		return l10n.NewError("un coffre fractionné doit finir par .kvparts", "a split vault must end in .kvparts")
+	}
+	if req.SplitSize == 0 && strings.HasSuffix(strings.ToLower(target), partsSuffix) {
+		return l10n.NewError("réservez .kvparts aux coffres fractionnés", "reserve .kvparts for split vaults")
+	}
+	if req.Recovery && req.SplitSize == 0 {
+		return l10n.NewError("la correction d’erreurs exige un coffre fractionné", "error correction requires a split vault")
+	}
 	for _, source := range sources {
 		if !source.info.IsDir() {
 			continue
@@ -106,6 +132,15 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 		}
 		if nested {
 			return l10n.NewError("choisissez une destination en dehors des dossiers à chiffrer", "choose a destination outside the folders to encrypt")
+		}
+	}
+	if req.KeyFile != "" {
+		if req.Mode == ModeHybrid || req.Recipient != "" || len(req.Recipients) != 0 {
+			return l10n.NewError("le fichier-clé exige un coffre protégé par phrase seule", "the keyfile requires a passphrase-only vault")
+		}
+		req.Passphrase, err = effectiveKeyfilePhrase(req.Passphrase, req.KeyFile)
+		if err != nil {
+			return err
 		}
 	}
 	recipients, err := encryptionRecipients(req)
@@ -121,11 +156,18 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 		return err
 	}
 	defer destination.finish(&err)
+	count.start(total)
+	if req.SplitSize != 0 {
+		if err := splitArchive(ctx, destination, req, recipients, sources, count); err != nil {
+			return err
+		}
+		count.verify()
+		return destination.publish(ctx)
+	}
 	file, err := destination.file()
 	if err != nil {
 		return err
 	}
-	count.start(total)
 	err = writeEncryption(req, recipients, ctx, file, sources, count)
 	if err == nil {
 		count.verify()
@@ -140,6 +182,11 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context.Context, file io.Writer, sources []source, count *meter) error {
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if req.KeyFile != "" {
+		if _, err := file.Write(keyfileVaultMagic[:]); err != nil {
+			return err
+		}
 	}
 	var outer io.WriteCloser
 	if req.Mode == ModeUltraParano {
@@ -164,7 +211,18 @@ func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context
 		return err
 	}
 	plain := &countingWriter{writer: ciphertext}
-	if err := writeTar(ctx, plain, sources, count); err != nil {
+	if req.Compress {
+		if _, err := plain.Write(compressedPayloadMagic[:]); err != nil {
+			return err
+		}
+		compressed := zlib.NewWriter(plain)
+		if err := writeTar(ctx, compressed, sources, count); err != nil {
+			return err
+		}
+		if err := compressed.Close(); err != nil {
+			return err
+		}
+	} else if err := writeTar(ctx, plain, sources, count); err != nil {
 		return err
 	}
 	if req.PadSize {
@@ -190,26 +248,27 @@ func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context
 // verified end. The caller never gets a partially authenticated destination.
 func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (err error) {
 	count := newMeter(ctx, progress)
-	input, err := openLocalFile(req.Archive)
+	input, ciphertextSize, err := openVaultArchive(req.Archive, true)
 	if err != nil {
 		return err
 	}
 	defer input.Close()
-	info, err := input.Stat()
-	if err != nil {
-		return err
-	}
 	signature, err := prepareSignature(req.Archive, req.SignaturePublicKey)
 	if err != nil {
 		return err
 	}
-	mode, err := inspect(bufio.NewReader(ctxReader{ctx: ctx, reader: input}))
+	mode, requiresKeyFile, err := inspectEnvelope(bufio.NewReader(ctxReader{ctx: ctx, reader: input}))
 	if err != nil {
 		return err
 	}
-	if _, err := input.Seek(0, io.SeekStart); err != nil {
+	if err := input.Close(); err != nil {
 		return err
 	}
+	input, _, err = openVaultArchive(req.Archive, true)
+	if err != nil {
+		return err
+	}
+	defer input.Close()
 	parent, target, err := destinationPath(req.Destination)
 	if err != nil {
 		return err
@@ -219,12 +278,31 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 		return err
 	}
 	defer destination.finish(&err)
-	count.start(info.Size())
+	count.start(ciphertextSize)
 	var ciphertext io.Reader = input
 	if signature != nil {
 		ciphertext = io.TeeReader(input, signature.digest)
 	}
-	plain, pgp, ascon, err := openEncryption(ctx, req, mode, count.reader(ciphertext))
+	bufferedCiphertext := bufio.NewReader(count.reader(ciphertext))
+	actualKeyfile, err := readKeyfileHeader(bufferedCiphertext)
+	if err != nil {
+		return err
+	}
+	if actualKeyfile != requiresKeyFile {
+		return errors.New("vault header changed")
+	}
+	if requiresKeyFile {
+		if req.KeyFile == "" {
+			return l10n.NewError("ce coffre exige son fichier-clé", "this vault requires its keyfile")
+		}
+		req.Passphrase, err = effectiveKeyfilePhrase(req.Passphrase, req.KeyFile)
+		if err != nil {
+			return err
+		}
+	} else if req.KeyFile != "" {
+		return l10n.NewError("ce coffre n’utilise pas de fichier-clé", "this vault does not use a keyfile")
+	}
+	plain, pgp, ascon, err := openEncryption(ctx, req, mode, bufferedCiphertext)
 	if err != nil {
 		return err
 	}
@@ -232,11 +310,15 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(unpackTar(ctx, plain, root), root.Close()); err != nil {
+	archiveReader, finishPayload, err := openPayload(plain, ciphertextSize)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(unpackTar(ctx, archiveReader, root), root.Close()); err != nil {
 		return l10n.Errorf("restauration interrompue : %w", "restoration interrupted: %w", err)
 	}
 	count.verify()
-	if err := verifyArchiveEnd(plain); err != nil {
+	if err := finishPayload(); err != nil {
 		return l10n.Errorf("l’intégrité du coffre n’a pas pu être vérifiée : %w", "could not verify the vault’s integrity: %w", err)
 	}
 	if pgp != nil {
@@ -249,10 +331,10 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 			return l10n.Errorf("la couche Ultra Parano est incomplète ou altérée : %w", "the Ultra Parano layer is incomplete or damaged: %w", err)
 		}
 	}
+	if _, err := io.Copy(io.Discard, ciphertext); err != nil {
+		return err
+	}
 	if signature != nil {
-		if _, err := io.Copy(io.Discard, ciphertext); err != nil {
-			return err
-		}
 		if err := signature.finish(); err != nil {
 			return l10n.Errorf("la signature du coffre est invalide : %w", "the vault signature is invalid: %w", err)
 		}

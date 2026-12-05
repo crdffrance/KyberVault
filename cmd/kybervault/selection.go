@@ -24,6 +24,12 @@ func resolveSelection(paths []string) (incomingSelection, error) {
 		if err != nil {
 			return incomingSelection{}, l10n.Errorf("impossible de lire la sélection %q : %w", "could not read selected item %q: %w", name, err)
 		}
+		if info.IsDir() && vault.IsParts(name) {
+			archiveCount++
+			archive = name
+			expectedMode = ""
+			continue
+		}
 		if !info.Mode().IsRegular() {
 			continue
 		}
@@ -70,7 +76,7 @@ func resolveSelection(paths []string) (incomingSelection, error) {
 	if err != nil {
 		return incomingSelection{}, l10n.Errorf("impossible d’ouvrir le coffre %q : %w", "could not open vault %q: %w", filepath.Base(archive), err)
 	}
-	if mode != expectedMode && !(expectedMode == vault.ModeHybrid && mode == vault.ModePassphrase) {
+	if expectedMode != "" && mode != expectedMode && !(expectedMode == vault.ModeHybrid && mode == vault.ModePassphrase) {
 		return incomingSelection{}, l10n.Errorf("l’extension de %q ne correspond pas à l’en-tête du coffre", "the extension of %q does not match the vault header", filepath.Base(archive))
 	}
 	return incomingSelection{archive: archive, mode: mode}, nil

@@ -81,15 +81,29 @@ func TestDocumentationScreenshots(t *testing.T) {
 		d.encrypt.setOutputPath(filepath.Join(vaultDirectory, vaultName))
 		captureDocumentationScreenshot(t, window, output, "encrypt-parano-"+string(language)+".png")
 		d.encrypt.ultra.SetChecked(true)
-		if path, err := d.encrypt.output.finalPath(); err != nil || filepath.Base(path) != vaultName+".ascon" {
+		d.encrypt.compression.SetChecked(true)
+		d.encrypt.split.SetSelected("1 GiB")
+		d.encrypt.recovery.SetChecked(true)
+		d.encrypt.archiveOptions.Open(0)
+		window.Resize(fyne.NewSize(900, 990))
+		if path, err := d.encrypt.output.finalPath(); err != nil || filepath.Base(path) != vaultName+".ascon.kvparts" {
 			t.Fatalf("Ultra Parano vault name = %q, %v", path, err)
 		}
 		captureDocumentationScreenshot(t, window, output, "encrypt-ultra-"+string(language)+".png")
+		window.Resize(fyne.NewSize(900, 800))
 
 		d.clearSelection()
 		d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(file)})
 		d.encrypt.setProtectionMode(vault.ModePassphrase)
 		d.encrypt.padding.SetChecked(false)
+		d.encrypt.compression.SetChecked(false)
+		d.encrypt.split.SetSelected(d.t("Un seul fichier", "One file"))
+		d.encrypt.archiveOptions.Close(0)
+		keyfile := filepath.Join(root, "Archive.kvkey")
+		if err := vault.GenerateKeyFile(t.Context(), keyfile); err != nil {
+			t.Fatal(err)
+		}
+		d.encrypt.keyFile = keyfile
 		d.encrypt.output.directory = vaultDirectory
 		d.encrypt.output.location.SetText(vaultDirectory)
 		d.encrypt.refresh()

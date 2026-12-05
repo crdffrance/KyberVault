@@ -15,8 +15,14 @@ Every pull request, push to `main`, and numbered release build runs the Go test 
 | Ciphertext changed in the middle or extended at the end, cancellation during verification, occupied destination | `TestEndToEndDecryptIsAtomic` requires an error, preserves an existing destination, and checks that no temporary output remains. |
 | Signed Parano vault with a recovery recipient and size padding | `TestEndToEndSignedParanoRecovery` restores using the recovery key and trusted signing key. |
 | Ultra Parano altered final tag | `TestUltraParanoRejectsTamperAtomically` requires a failed restore and no published output. The envelope tests also reject wrong phrases, damaged frames, truncation, and appended bytes. |
+| DEFLATE payloads in all six protection combinations, including size padding | `TestCompressedArchiveModes` encrypts, inspects, restores, and compares file bytes in every mode. |
+| Split ciphertext, with and without recovery data | `TestSplitRecoveryRepairsTwoShardsAndRejectsThree` restores after one or two corrupted shards, rejects three damaged shards in a stripe without publishing output; `TestSplitMissingPartAndRecoveryMetadataFailAtomically` rejects missing parts and altered recovery headers; `TestSplitWithoutRecoveryAndSparseSize` checks compressed split restoration and a sparse source larger than 4 GiB. |
+| Generated keyfile as an additional factor | `TestKeyfileIsRequiredWithPassphraseAcrossModes` exercises standard, Parano, and Ultra Parano passphrase vaults; missing or wrong factors must fail atomically. |
+| Archive controls in the graphical interface | GUI tests check split bundle recognition, output suffixes, option combinations, and the required keyfile prompt on restoration. |
 
 Other tests cover the GUI's mode selection and archive recognition, detached-signature failures, unsafe TAR entries, damaged final authentication tags, OpenPGP profile validation, update signatures, and progress calculations. These are regression checks for the specified cases; they cannot establish that every possible input or operating-system condition is safe.
+
+The sparse-file test checks 64-bit size accounting without reading 5 GiB. It does not simulate a full 400 GiB restore, filesystem quotas, or disk exhaustion; reproducing the reported large-vault failure still requires the exact error and available-space information.
 
 `TestReleaseListPaginatesBeyondFormerTotalSizeLimit` serves a GitHub-style release list larger than the former 128 KiB total limit. It checks that the updater reads the later page instead of failing before manifest verification. Separate tests check signed manifests, release-channel ordering, and changed update packages.
 

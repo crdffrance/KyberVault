@@ -83,6 +83,15 @@ func (d *desktop) changeLanguage(value uiLanguage) {
 		}
 	}
 	d.encrypt.padding.SetChecked(previousEncrypt.padding.Checked)
+	d.encrypt.compression.SetChecked(previousEncrypt.compression.Checked)
+	if previousEncrypt.splitSize() != 0 {
+		d.encrypt.split.SetSelected(previousEncrypt.split.Selected)
+	}
+	d.encrypt.recovery.SetChecked(previousEncrypt.recovery.Checked)
+	d.encrypt.keyFile = previousEncrypt.keyFile
+	if previousEncrypt.archiveOptions.Items[0].Open {
+		d.encrypt.archiveOptions.Open(0)
+	}
 	if previousEncrypt.outputCustomized {
 		if output, err := previousEncrypt.output.finalPath(); err == nil {
 			d.encrypt.setOutputPath(output)
@@ -103,6 +112,10 @@ func (d *desktop) changeLanguage(value uiLanguage) {
 		d.restore.outputExpanded = previousRestore.outputExpanded
 		d.restore.key = previousRestore.key
 		d.restore.updateKeyLabel()
+		d.restore.keyFile = previousRestore.keyFile
+		if d.restore.keyFile != "" {
+			d.restore.keyFileLabel.SetText(filepath.Base(d.restore.keyFile))
+		}
 		d.restore.refresh()
 	}
 	d.updateView()

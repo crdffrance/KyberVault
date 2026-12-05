@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 
 	"fyne.io/fyne/v2"
@@ -100,7 +101,7 @@ func (d *desktop) chooseVaultToSign() {
 	if d.job != nil {
 		return
 	}
-	d.pickFile(d.t("Choisir le coffre à signer", "Choose the vault to sign"), func(archive string) {
+	selected := func(archive string) {
 		if _, err := vault.Inspect(archive); err != nil {
 			d.showError(err)
 			return
@@ -108,7 +109,28 @@ func (d *desktop) chooseVaultToSign() {
 		d.pickFile(d.t("Choisir la sauvegarde de la clé de signature", "Choose the signing key backup"), func(keyFile string) {
 			d.showSignArchiveDialog(archive, keyFile)
 		})
+	}
+	var popup dialog.Dialog
+	file := widget.NewButton(d.t("Choisir un fichier coffre", "Choose a vault file"), func() {
+		popup.Hide()
+		d.pickFile(d.t("Choisir le coffre à signer", "Choose the vault to sign"), selected)
 	})
+	parts := widget.NewButton(d.t("Choisir un dossier .kvparts", "Choose a .kvparts folder"), func() {
+		popup.Hide()
+		d.pickFolder(d.t("Choisir le coffre fractionné à signer", "Choose the split vault to sign"), func(path string) {
+			if !vault.IsParts(path) {
+				d.showError(errors.New(d.t("Choisissez un dossier .kvparts.", "Choose a .kvparts directory.")))
+				return
+			}
+			selected(path)
+		})
+	})
+	popup = dialog.NewCustom(d.t("Signer un coffre", "Sign a vault"), d.t("Fermer", "Close"), container.NewVBox(
+		wrappingLabel(d.t("Sélectionnez un fichier coffre ou un dossier de parties.", "Choose a vault file or a parts directory.")),
+		container.NewHBox(file, parts),
+	), d.window)
+	popup.Resize(fyne.NewSize(520, 200))
+	popup.Show()
 }
 
 func (d *desktop) showSignArchiveDialog(archive, keyFile string) {
@@ -119,8 +141,8 @@ func (d *desktop) showSignArchiveDialog(archive, keyFile string) {
 	phrase.OnChanged = func(value string) { setEnabled(value != "", sign) }
 	box := container.NewVBox(
 		wrappingLabel(filepath.Base(archive)),
-		wrappingLabel(d.t("La signature sera enregistrée à côté du coffre dans un fichier .sig. Transmettez les deux fichiers ensemble.",
-			"The signature will be saved beside the vault as a .sig file. Share both files together.")),
+		wrappingLabel(d.t("La signature sera enregistrée à côté du coffre dans un fichier .sig. Transmettez le coffre et sa signature ensemble.",
+			"The signature will be saved beside the vault as a .sig file. Share the vault and signature together.")),
 		field(d.t("Phrase de la clé de signature", "Signing key passphrase"), phrase),
 		container.NewHBox(sign),
 	)
