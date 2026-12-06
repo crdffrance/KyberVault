@@ -25,7 +25,7 @@ func TestDocumentationScreenshots(t *testing.T) {
 		t.Skip("set KYBERVAULT_SCREENSHOT_DIR to render the documentation screenshots")
 	}
 	previousVersion := Version
-	Version = "v0.1.1-beta.2"
+	Version = "v0.1.1"
 	t.Cleanup(func() { Version = previousVersion })
 	if err := os.MkdirAll(output, 0o700); err != nil {
 		t.Fatal(err)

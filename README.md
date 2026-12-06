@@ -6,16 +6,16 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-The current beta is [v0.1.1-beta.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.2). It includes selectable update channels, the [security hardening review](docs/SECURITY_REVIEW_2026-12-05.md), secret-lifetime improvements, and verified-update installer hardening. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+The first stable release is [v0.1.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1). It includes selectable update channels, the [security hardening review](docs/SECURITY_REVIEW_2026-12-05.md), secret-lifetime improvements, and verified-update installer hardening. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-Beta releases remain on the numbered update channel; they do not automatically switch to `main` development builds. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.1-beta.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-beta.2). The old alpha.5 updater cannot recognize beta tags directly. Manual installation of beta.2 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
+Alpha, Beta and Stable releases stay on numbered update channels; they do not automatically switch to `main` development builds. Alpha and beta installations can update to this stable release from their existing channels. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.1](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1). The old alpha.5 updater cannot recognize beta or stable tags directly. Manual installation of v0.1.1 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
 
-| System | `v0.1.1-beta.2` asset |
+| System | `v0.1.1` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.1-beta.2-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.1-beta.2-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-beta.2-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-beta.2-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.1-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.1-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.1-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.1-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
@@ -29,7 +29,7 @@ If an older build shows **`update check failed: release list exceeds its size li
 
 ## Screenshots
 
-These captures are rendered from the current interface with sample files, a sample key, and a `v0.1.1-beta.2` version label. The packaged release displays its own build number too.
+These captures are rendered from the current interface with sample files, a sample key, and a `v0.1.1` version label. The packaged release displays its own build number too.
 
 **One workspace for files, folders, and encrypted archives.**
 
@@ -37,7 +37,7 @@ These captures are rendered from the current interface with sample files, a samp
 
 **Settings let you choose the interface language, appearance, and signed update channel, and control startup checks.**
 
-![CRDF KyberVault Settings dialog with language, appearance, Beta update channel and the default-enabled startup update checkbox](docs/screenshots/settings-en.png)
+![CRDF KyberVault Settings dialog with language, appearance, Stable update channel and the default-enabled startup update checkbox](docs/screenshots/settings-en.png)
 
 **Post-quantum encryption with the optional Parano cascade and archive options.**
 

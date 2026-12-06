@@ -208,16 +208,15 @@ jobs:
           if-no-files-found: error
           overwrite: true
 
-      - name: Preflight native beta packaging
+      - name: Preflight native stable packaging
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          bash packaging/build.sh v0.1.1-beta.2
+          bash packaging/build.sh v0.1.1
           if [[ $RUNNER_OS == Linux ]]; then
-            package_version=$(dpkg-deb -f dist/KyberVault-v0.1.1-beta.2-linux-amd64.deb Version)
-            test "$package_version" = 0.1.1~beta2
-            dpkg --compare-versions 0.1.1~beta1 lt "$package_version"
-            dpkg --compare-versions "$package_version" lt 0.1.1
+            package_version=$(dpkg-deb -f dist/KyberVault-v0.1.1-linux-amd64.deb Version)
+            test "$package_version" = 0.1.1
+            dpkg --compare-versions 0.1.1~beta2 lt "$package_version"
           fi
 
   publish-main:
