@@ -199,6 +199,13 @@ jobs:
 
           Cette bêta inclut les renforcements de sécurité décrits dans le livre blanc et un choix de canal Stable, Bêta ou Alpha dans les Réglages. Depuis v0.1.1-alpha.5, installez d'abord la version relais signée v0.1.1-alpha.6 avec Mises à jour, redémarrez, puis recherchez cette bêta. Conservez vos fichiers originaux et vérifiez la restauration d'un coffre d'essai avant de l'utiliser pour des données importantes.
           EOF
+            else
+              cat >> "$RUNNER_TEMP/release-notes.md" <<'EOF'
+
+          This stable release can be installed from existing Alpha or Beta channels when it is newer than the installed version. Automatic installation still requires your approval and a valid signed update manifest. Keep your original files until you have tested a sample restore.
+
+          Cette version stable peut être installée depuis les canaux Alpha ou Bêta lorsqu'elle est plus récente que la version installée. L'installation automatique exige toujours votre accord et un manifeste de mise à jour signé valide. Conservez vos fichiers originaux jusqu'à avoir testé une restauration d'essai.
+          EOF
             fi
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
               "${create_flags[@]}" --title "CRDF KyberVault $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"

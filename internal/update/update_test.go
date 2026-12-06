@@ -165,6 +165,11 @@ func TestSelectedUpdateChannelsPreserveOrdering(t *testing.T) {
 	}{
 		{"v0.1.1-beta.1", "stable", "v0.1.1-beta.2", false},
 		{"v0.1.1-beta.1", "stable", "v0.1.1", true},
+		{"v0.1.1-beta.2", "beta", "v0.1.1", true},
+		{"v0.1.1-beta.2", "alpha", "v0.1.1", true},
+		{"v0.1.1-beta.2", "stable", "v0.1.1", true},
+		{"v0.1.1-alpha.6", "alpha", "v0.1.1", true},
+		{"v0.1.1-alpha.6", "stable", "v0.1.1", true},
 		{"v0.1.1-beta.1", "beta", "v0.1.1-beta.2", true},
 		{"v0.1.1-beta.1", "beta", "v0.1.2-alpha.1", false},
 		{"v0.1.1-beta.1", "alpha", "v0.1.2-alpha.1", true},
