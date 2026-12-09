@@ -6,16 +6,16 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-The current stable release is [v0.1.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.2). It includes the [new encryption and memory review](docs/SECURITY_REVIEW_2026-12-09.md), protected Ultra Parano plaintext buffers, selectable update channels, and the hardening described in the [earlier security review](docs/SECURITY_REVIEW_2026-12-05.md). Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+The current stable release is [v0.1.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.3). It includes the [security review covering the desktop application, cryptography and release chain](docs/SECURITY_REVIEW_V0.1.3.md), stronger update verification, private staging and memory protection for all encryption modes. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
 
-Alpha, Beta and Stable releases stay on numbered update channels; they do not automatically switch to `main` development builds. Alpha and beta installations can update to this stable release from their existing channels. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.2). The old alpha.5 updater cannot recognize beta or stable tags directly. Manual installation of v0.1.2 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
+Alpha, Beta and Stable releases stay on numbered update channels; they do not automatically switch to `main` development builds. Alpha and beta installations can update to this stable release from their existing channels. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.3). The old alpha.5 updater cannot recognize beta or stable tags directly. Manual installation of v0.1.3 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
 
-| System | `v0.1.2` asset |
+| System | `v0.1.3` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.2-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.2-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.2-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.2-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.3-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.3-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.3-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.3-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 

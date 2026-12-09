@@ -12,6 +12,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/crdffrance/KyberVault/internal/privatefs"
 )
 
 // Apply is called by a separate copy of the running executable after the user
@@ -51,17 +53,37 @@ func ApplyForChannel(dir, target, platform, tag, current string, build uint64, p
 		return exec.Command(target).Start()
 	}
 	parent := filepath.Dir(target)
-	stage, err := os.MkdirTemp(parent, ".kybervault-update-")
+	stage, err := privatefs.TempDir(parent, ".kybervault-update-")
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(stage)
+	keepStage := false
+	defer func() {
+		if !keepStage {
+			_ = os.RemoveAll(stage)
+		}
+	}()
 	var replacement string
+	if platform == "windows-amd64" {
+		if !strings.EqualFold(filepath.Ext(target), ".exe") {
+			return errors.New("unexpected Windows executable path")
+		}
+		replacement = filepath.Join(stage, "KyberVault.exe")
+	}
+	snapshotPath := replacement
+	if snapshotPath == "" {
+		snapshotPath = filepath.Join(stage, "verified-package")
+	}
+	snapshot, err := copyVerifiedPackage(packagePath, snapshotPath, a)
+	if err != nil {
+		return err
+	}
+	defer snapshot.Close()
 	if strings.HasPrefix(platform, "macos-") {
 		if filepath.Base(target) != "KyberVault.app" {
 			return errors.New("unexpected macOS application path")
 		}
-		replacement, err = extractPackage(packagePath, stage, "KyberVault.app")
+		replacement, err = extractPackage(snapshot, stage, "KyberVault.app")
 		if err != nil {
 			return err
 		}
@@ -73,20 +95,15 @@ func ApplyForChannel(dir, target, platform, tag, current string, build uint64, p
 			return errors.New("unexpected Linux executable path")
 		}
 		root := "KyberVault-" + m.Tag + "-linux-amd64"
-		if _, err := extractPackage(packagePath, stage, root); err != nil {
+		if _, err := extractPackage(snapshot, stage, root); err != nil {
 			return err
 		}
 		replacement = filepath.Join(stage, root, "kybervault")
-	} else if platform == "windows-amd64" {
-		if !strings.EqualFold(filepath.Ext(target), ".exe") {
-			return errors.New("unexpected Windows executable path")
-		}
-		replacement = filepath.Join(stage, "KyberVault.exe")
-		if err := copyRegular(packagePath, replacement, 0o700); err != nil {
-			return err
-		}
-	} else {
+	} else if platform != "windows-amd64" {
 		return errors.New("unsupported package platform")
+	}
+	if err := snapshot.Close(); err != nil {
+		return err
 	}
 	info, err := os.Stat(replacement)
 	if err != nil || (strings.HasPrefix(platform, "macos-") && !info.IsDir()) ||
@@ -109,7 +126,8 @@ func ApplyForChannel(dir, target, platform, tag, current string, build uint64, p
 	}
 	if err := os.Rename(replacement, target); err != nil {
 		if rollbackErr := os.Rename(backup, target); rollbackErr != nil {
-			return fmt.Errorf("installation failed: %v; rollback failed: %w", err, rollbackErr)
+			keepStage = true
+			return fmt.Errorf("installation failed: %v; rollback failed: %w (previous installation kept at %q)", err, rollbackErr, backup)
 		}
 		return err
 	}
@@ -186,12 +204,34 @@ func copyRegular(from, to string, mode os.FileMode) error {
 	return closeErr
 }
 
-func extractPackage(archivePath, destination, root string) (string, error) {
-	file, err := os.Open(archivePath)
+// copyVerifiedPackage authenticates the bytes that the installer can use.
+// The caller owns the returned descriptor, positioned at the start of the copy.
+func copyVerifiedPackage(source, destination string, asset Asset) (*os.File, error) {
+	input, err := os.Open(source)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
-	defer file.Close()
+	defer input.Close()
+	info, err := input.Stat()
+	if err != nil || !info.Mode().IsRegular() || info.Size() != asset.Size {
+		return nil, errors.New("staged package is unavailable or has the wrong size")
+	}
+	file, err := os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o700)
+	if err != nil {
+		return nil, err
+	}
+	if err := verifyPackageBytes(file, input, asset); err != nil {
+		file.Close()
+		return nil, err
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		file.Close()
+		return nil, err
+	}
+	return file, nil
+}
+
+func extractPackage(file io.Reader, destination, root string) (string, error) {
 	compressed, err := gzip.NewReader(file)
 	if err != nil {
 		return "", err

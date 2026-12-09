@@ -24,8 +24,10 @@ func TestFailedRestoreClearsEnteredPassphrases(t *testing.T) {
 	r.output.directory = root
 	r.output.name.SetText("restored")
 	r.passphrase.SetText("vault secret")
+	r.passphrase.Password = false
 	r.key = "unused.key.age"
 	r.keyPassphrase.SetText("backup secret")
+	r.keyPassphrase.Password = false
 	r.unsignedConfirm.SetChecked(true)
 	r.refresh()
 	if r.submit.Disabled() {
@@ -39,6 +41,9 @@ func TestFailedRestoreClearsEnteredPassphrases(t *testing.T) {
 	}
 	if d.job != nil || r.passphrase.Text != "" || r.keyPassphrase.Text != "" {
 		t.Fatal("failed restoration retained its passphrase fields")
+	}
+	if !r.passphrase.Password || !r.keyPassphrase.Password {
+		t.Fatal("failed restoration left its passphrase fields revealed")
 	}
 }
 

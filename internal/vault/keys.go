@@ -213,9 +213,11 @@ func GenerateIdentity(ctx context.Context, destination, phrase string) (public s
 	if err != nil {
 		return "", err
 	}
-	plaintext := []byte(identity.String() + "\n")
-	plaintextLocked := memoryguard.Lock(plaintext)
-	defer memoryguard.Clear(plaintext, plaintextLocked)
+	encoded := identity.String()
+	plaintext, release := memoryguard.Buffer(len(encoded) + 1)
+	defer release()
+	copy(plaintext, encoded)
+	plaintext[len(encoded)] = '\n'
 	encrypted, err := age.Encrypt(file, recipient)
 	if err == nil {
 		if _, err = encrypted.Write(plaintext); err == nil {
@@ -276,17 +278,17 @@ func readIdentity(ctx context.Context, input io.Reader, phrase string) (*age.Hyb
 	if err != nil {
 		return nil, l10n.Errorf("phrase de la sauvegarde incorrecte ou clé altérée : %w", "incorrect backup passphrase or damaged key: %w", err)
 	}
-	contents, err := io.ReadAll(io.LimitReader(plain, maxIdentityText+1))
-	contentsLocked := memoryguard.Lock(contents)
-	defer memoryguard.Clear(contents, contentsLocked)
+	buffer, release := memoryguard.Buffer(maxIdentityText + 1)
+	defer release()
+	n, err := memoryguard.ReadSecret(plain, buffer)
 	if err != nil {
 		return nil, l10n.Errorf("la sauvegarde de clé est altérée : %w", "the key backup is damaged: %w", err)
 	}
-	if len(contents) > maxIdentityText {
+	if n > maxIdentityText {
 		return nil, l10n.NewError("le contenu de la sauvegarde de clé est trop volumineux", "the key backup contents are too large")
 	}
 	var identity *age.HybridIdentity
-	for line := range strings.SplitSeq(string(contents), "\n") {
+	for line := range strings.SplitSeq(string(buffer[:n]), "\n") {
 		line = strings.TrimSpace(line)
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue

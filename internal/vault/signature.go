@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/mldsa"
@@ -18,6 +19,7 @@ import (
 	"strings"
 
 	"filippo.io/age"
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 )
 
 const (
@@ -100,8 +102,11 @@ func GenerateSigningKey(ctx context.Context, destination, phrase string) (public
 	if err != nil {
 		return "", err
 	}
-	plaintext := []byte(signingSecretPrefix + base64.RawStdEncoding.EncodeToString(seed) + "\n")
-	defer clear(plaintext)
+	plaintext, release := memoryguard.Buffer(len(signingSecretPrefix) + base64.RawStdEncoding.EncodedLen(len(seed)) + 1)
+	defer release()
+	offset := copy(plaintext, signingSecretPrefix)
+	base64.RawStdEncoding.Encode(plaintext[offset:len(plaintext)-1], seed)
+	plaintext[len(plaintext)-1] = '\n'
 	err = ageEncryptSigning(file, recipient, plaintext)
 	if err == nil {
 		err = file.Sync()
@@ -161,17 +166,18 @@ func readSigningKey(ctx context.Context, input io.Reader, phrase string) (*mldsa
 	if err != nil {
 		return nil, fmt.Errorf("open signing key backup: %w", err)
 	}
-	contents, err := io.ReadAll(io.LimitReader(plain, 513))
-	defer clear(contents)
-	if err != nil || len(contents) > 512 {
+	contents, release := memoryguard.Buffer(513)
+	defer release()
+	n, err := memoryguard.ReadSecret(plain, contents)
+	if err != nil || n == len(contents) {
 		return nil, errors.New("invalid signing key backup")
 	}
-	encoded, ok := bytes.CutPrefix(bytes.TrimSpace(contents), []byte(signingSecretPrefix))
+	encoded, ok := bytes.CutPrefix(bytes.TrimSpace(contents[:n]), []byte(signingSecretPrefix))
 	if !ok || len(encoded) != base64.RawStdEncoding.EncodedLen(mldsa.PrivateKeySize) {
 		return nil, errors.New("invalid signing key backup")
 	}
-	seed := make([]byte, mldsa.PrivateKeySize)
-	defer clear(seed)
+	seed, releaseSeed := memoryguard.Buffer(mldsa.PrivateKeySize)
+	defer releaseSeed()
 	if _, err := base64.RawStdEncoding.Decode(seed, encoded); err != nil {
 		return nil, errors.New("invalid signing key backup")
 	}
@@ -181,13 +187,6 @@ func readSigningKey(ctx context.Context, input io.Reader, phrase string) (*mldsa
 // SignArchive publishes a detached .sig file beside a completed vault. A
 // trusted copy of the public key is needed to verify the signer on restore.
 func SignArchive(ctx context.Context, archive, keyFile, phrase string) (err error) {
-	if _, err := Inspect(archive); err != nil {
-		return err
-	}
-	key, err := loadSigningKey(ctx, keyFile, phrase)
-	if err != nil {
-		return err
-	}
 	input, expectedSize, err := openVaultArchive(archive, true)
 	if err != nil {
 		return err
@@ -201,11 +200,19 @@ func SignArchive(ctx context.Context, archive, keyFile, phrase string) (err erro
 		}
 	}
 	digest := sha512.New()
-	read, err := io.Copy(digest, ctxReader{ctx: ctx, reader: input})
+	count := &meter{ctx: ctx}
+	reader := bufio.NewReader(io.TeeReader(count.reader(input), digest))
+	if _, _, err := inspectEnvelope(reader); err != nil {
+		return err
+	}
+	key, err := loadSigningKey(ctx, keyFile, phrase)
 	if err != nil {
 		return err
 	}
-	if read != expectedSize {
+	if _, err := io.Copy(io.Discard, reader); err != nil {
+		return err
+	}
+	if count.progress.Processed != expectedSize {
 		return errors.New("vault changed while it was being signed")
 	}
 	if file, ok := input.(*os.File); ok {

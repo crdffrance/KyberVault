@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/crdffrance/KyberVault/internal/privatefs"
 )
 
 const (
@@ -378,37 +380,14 @@ func CheckForChannel(ctx context.Context, version string, build uint64, platform
 		return nil, nil
 	}
 	c := client()
-	endpoint := apiURL
-	if selected == "stable" {
-		endpoint = stableAPIURL
-	}
-	var releases []release
-	if selected == "stable" {
-		data, err := get(ctx, c, endpoint, maxReleasePage)
-		if errors.Is(err, errNotFound) {
-			return nil, nil // No stable GitHub Release has been published yet.
-		}
-		if err != nil {
-			return nil, err
-		}
-		if len(data) > maxReleasePage {
-			return nil, errors.New("release metadata exceeds its size limit")
-		}
-		var latest release
-		if err := json.Unmarshal(data, &latest); err != nil {
-			return nil, err
-		}
-		releases = []release{latest}
-	} else {
-		var err error
-		releases, err = listReleases(ctx, c, endpoint)
-		if err != nil {
-			return nil, err
-		}
+	releases, err := discoverReleases(ctx, c, selected, apiURL, stableAPIURL)
+	if err != nil {
+		return nil, err
 	}
 	var best *Candidate
+	seen := make(map[string]bool)
 	for _, r := range releases {
-		if !releaseMatchesChannel(selected, r) {
+		if !releaseMatchesChannel(selected, r) || seen[r.Tag] || (selected != "main" && !laterRelease(r.Tag, version)) {
 			continue
 		}
 		hasManifest, hasSignature := false, false
@@ -419,6 +398,7 @@ func CheckForChannel(ctx context.Context, version string, build uint64, platform
 		if !hasManifest || !hasSignature {
 			continue
 		}
+		seen[r.Tag] = true
 		raw, err := get(ctx, c, assetURL(r.Tag, ManifestName), maxManifest)
 		if err != nil || len(raw) > maxManifest {
 			continue
@@ -443,6 +423,32 @@ func CheckForChannel(ctx context.Context, version string, build uint64, platform
 	return best, nil
 }
 
+func discoverReleases(ctx context.Context, c *http.Client, selected, listing, stable string) ([]release, error) {
+	if selected == "main" {
+		return listReleases(ctx, c, listing)
+	}
+	var releases []release
+	data, stableErr := get(ctx, c, stable, maxReleasePage)
+	if stableErr == nil {
+		var latest release
+		if len(data) > maxReleasePage {
+			stableErr = errors.New("release metadata exceeds its size limit")
+		} else if stableErr = json.Unmarshal(data, &latest); stableErr == nil {
+			releases = append(releases, latest)
+		}
+	} else if errors.Is(stableErr, errNotFound) {
+		stableErr = nil // No stable GitHub Release has been published yet.
+	}
+	if selected == "stable" {
+		return releases, stableErr
+	}
+	listed, err := listReleases(ctx, c, listing)
+	if err != nil && len(releases) == 0 {
+		return nil, errors.Join(err, stableErr)
+	}
+	return append(releases, listed...), nil
+}
+
 // Download writes a verified package and its signed metadata into a private directory.
 func Download(ctx context.Context, candidate *Candidate) (dir string, err error) {
 	if candidate == nil {
@@ -456,7 +462,7 @@ func Download(ctx context.Context, candidate *Candidate) (dir string, err error)
 	if err != nil || a != candidate.Asset {
 		return "", errors.New("update package changed")
 	}
-	dir, err = os.MkdirTemp("", "kybervault-update-")
+	dir, err = privatefs.TempDir("", "kybervault-update-")
 	if err != nil {
 		return "", err
 	}
@@ -543,10 +549,14 @@ func verifyFiles(dir, platform string, verifier func([]byte, []byte) (Manifest, 
 		return m, a, err
 	}
 	defer f.Close()
+	return m, a, verifyPackageBytes(io.Discard, f, a)
+}
+
+func verifyPackageBytes(dst io.Writer, src io.Reader, asset Asset) error {
 	h := sha256.New()
-	n, err := io.Copy(h, io.LimitReader(f, a.Size+1))
-	if err != nil || n != a.Size || hex.EncodeToString(h.Sum(nil)) != a.SHA256 {
-		return m, a, errors.New("staged package failed SHA-256 verification")
+	n, err := io.Copy(io.MultiWriter(dst, h), io.LimitReader(src, asset.Size+1))
+	if err != nil || n != asset.Size || hex.EncodeToString(h.Sum(nil)) != asset.SHA256 {
+		return errors.New("staged package failed SHA-256 verification")
 	}
-	return m, a, nil
+	return nil
 }

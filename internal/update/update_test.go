@@ -2,6 +2,7 @@ package update
 
 import (
 	"archive/tar"
+	"bytes"
 	"compress/gzip"
 	"context"
 	"crypto/mldsa"
@@ -19,6 +20,53 @@ import (
 	"sync/atomic"
 	"testing"
 )
+
+func TestNumberedChannelsDiscoverStableOutsideListing(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/latest":
+			fmt.Fprint(w, `{"tag_name":"v1.2.3","prerelease":false}`)
+		case "/releases":
+			fmt.Fprint(w, `[{"tag_name":"v1.2.4-beta.1","prerelease":true}]`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+	for _, channel := range []string{"alpha", "beta"} {
+		releases, err := discoverReleases(t.Context(), server.Client(), channel, server.URL+"/releases", server.URL+"/latest")
+		if err != nil || len(releases) != 2 || releases[0].Tag != "v1.2.3" ||
+			!releaseMatchesChannel(channel, releases[0]) {
+			t.Fatalf("%s discovery = %+v, %v", channel, releases, err)
+		}
+	}
+}
+
+func TestCopyVerifiedPackagePreservesAuthenticatedBytes(t *testing.T) {
+	dir := t.TempDir()
+	source := filepath.Join(dir, "download")
+	payload := []byte("verified package")
+	digest := sha256.Sum256(payload)
+	asset := Asset{Size: int64(len(payload)), SHA256: hex.EncodeToString(digest[:])}
+	if err := os.WriteFile(source, payload, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	snapshot, err := copyVerifiedPackage(source, filepath.Join(dir, "snapshot"), asset)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer snapshot.Close()
+	if err := os.WriteFile(source, bytes.Repeat([]byte("x"), len(payload)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := copyVerifiedPackage(source, filepath.Join(dir, "second"), asset); err == nil {
+		t.Fatal("copy accepted a same-size mismatch")
+	}
+	untouched := make([]byte, len(payload))
+	if _, err := snapshot.Read(untouched); err != nil || !bytes.Equal(untouched, payload) {
+		t.Fatalf("verified copy changed: %q, %v", untouched, err)
+	}
+}
 
 func TestReleaseListPaginatesBeyondFormerTotalSizeLimit(t *testing.T) {
 	const total = 12
@@ -308,7 +356,12 @@ func TestExtractPackageRejectsTraversalAndLinks(t *testing.T) {
 			writer.Close()
 			gzipWriter.Close()
 			file.Close()
-			if _, err := extractPackage(path, t.TempDir(), "KyberVault.app"); err == nil {
+			input, err := os.Open(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer input.Close()
+			if _, err := extractPackage(input, t.TempDir(), "KyberVault.app"); err == nil {
 				t.Fatal("unsafe archive entry accepted")
 			}
 		})

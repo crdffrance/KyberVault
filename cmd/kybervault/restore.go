@@ -85,7 +85,7 @@ func newRestoreView(d *desktop) *restoreView {
 	r.keyButton = widget.NewButton(d.t("Choisir la clé", "Choose key"), r.chooseKey)
 	r.keyClear = widget.NewButton(d.t("Retirer la clé", "Remove key"), func() {
 		r.key = ""
-		r.keyPassphrase.SetText("")
+		resetSecretEntry(r.keyPassphrase)
 		r.updateKeyLabel()
 		r.refresh()
 	})
@@ -169,8 +169,8 @@ func (r *restoreView) clearArchive() {
 	r.archiveLabel.SetText("")
 	r.key = ""
 	r.keyLabel.SetText(r.desktop.t("Clé privée", "Private key"))
-	r.passphrase.SetText("")
-	r.keyPassphrase.SetText("")
+	resetSecretEntry(r.passphrase)
+	resetSecretEntry(r.keyPassphrase)
 	r.outputExpanded = false
 	r.output.directory = ""
 	r.output.location.SetText(r.desktop.t("Aucun dossier choisi", "No folder selected"))
@@ -200,6 +200,12 @@ func (r *restoreView) restoreFolderName(name string) string {
 	return r.desktop.t("Restauration", "Restored files")
 }
 
+func resetSecretEntry(entry *widget.Entry) {
+	entry.Password = true
+	entry.SetText("")
+	entry.Refresh()
+}
+
 func (r *restoreView) chooseKey() {
 	if r.desktop.job != nil {
 		return
@@ -210,7 +216,7 @@ func (r *restoreView) chooseKey() {
 			return
 		}
 		if path != r.key {
-			r.keyPassphrase.SetText("")
+			resetSecretEntry(r.keyPassphrase)
 		}
 		r.key = path
 		r.updateKeyLabel()
@@ -350,8 +356,8 @@ func (r *restoreView) submitRestore() {
 		func() {
 			req.Passphrase = ""
 			req.IdentityPassphrase = ""
-			r.passphrase.SetText("")
-			r.keyPassphrase.SetText("")
+			resetSecretEntry(r.passphrase)
+			resetSecretEntry(r.keyPassphrase)
 		},
 	)
 }
