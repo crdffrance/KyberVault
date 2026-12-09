@@ -13,6 +13,7 @@ import (
 
 	"filippo.io/age"
 	"github.com/crdffrance/KyberVault/internal/l10n"
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 )
 
 const (
@@ -213,7 +214,8 @@ func GenerateIdentity(ctx context.Context, destination, phrase string) (public s
 		return "", err
 	}
 	plaintext := []byte(identity.String() + "\n")
-	defer clear(plaintext)
+	plaintextLocked := memoryguard.Lock(plaintext)
+	defer memoryguard.Clear(plaintext, plaintextLocked)
 	encrypted, err := age.Encrypt(file, recipient)
 	if err == nil {
 		if _, err = encrypted.Write(plaintext); err == nil {
@@ -275,7 +277,8 @@ func readIdentity(ctx context.Context, input io.Reader, phrase string) (*age.Hyb
 		return nil, l10n.Errorf("phrase de la sauvegarde incorrecte ou clé altérée : %w", "incorrect backup passphrase or damaged key: %w", err)
 	}
 	contents, err := io.ReadAll(io.LimitReader(plain, maxIdentityText+1))
-	defer clear(contents)
+	contentsLocked := memoryguard.Lock(contents)
+	defer memoryguard.Clear(contents, contentsLocked)
 	if err != nil {
 		return nil, l10n.Errorf("la sauvegarde de clé est altérée : %w", "the key backup is damaged: %w", err)
 	}

@@ -13,6 +13,7 @@ import (
 	"io"
 
 	"github.com/cloudflare/circl/cipher/ascon"
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -45,19 +46,15 @@ func ValidateHeader(r io.Reader) error {
 
 func deriveKey(phrase string, salt []byte) []byte {
 	password := []byte(phrase)
-	defer clear(password)
+	locked := memoryguard.Lock(password)
+	defer memoryguard.Clear(password, locked)
 	return argon2.IDKey(password, salt, 3, 64*1024, 4, keySize)
-}
-
-func clear(b []byte) {
-	for i := range b {
-		b[i] = 0
-	}
 }
 
 func newAEAD(phrase string, salt []byte) (cipher.AEAD, error) {
 	key := deriveKey(phrase, salt)
-	defer clear(key)
+	locked := memoryguard.Lock(key)
+	defer memoryguard.Clear(key, locked)
 	return ascon.New(key, ascon.Ascon128a)
 }
 
@@ -68,6 +65,7 @@ type Writer struct {
 	aead    cipher.AEAD
 	header  [headerSize]byte
 	buffer  [chunkSize]byte
+	locked  bool
 	used    int
 	counter uint64
 	err     error
@@ -79,16 +77,20 @@ func NewWriter(out io.Writer, phrase string) (*Writer, error) {
 		return nil, errors.New("Ultra Parano passphrase is empty")
 	}
 	w := &Writer{out: out}
+	w.locked = memoryguard.Lock(w.buffer[:])
 	copy(w.header[:], magic[:])
 	if _, err := rand.Read(w.header[len(magic):]); err != nil {
+		w.Abort()
 		return nil, err
 	}
 	var err error
 	w.aead, err = newAEAD(phrase, w.header[8:24])
 	if err != nil {
+		w.Abort()
 		return nil, err
 	}
 	if err := writeFull(out, w.header[:]); err != nil {
+		w.Abort()
 		return nil, err
 	}
 	return w, nil
@@ -110,8 +112,10 @@ func (w *Writer) Write(p []byte) (int, error) {
 		if w.used == chunkSize {
 			if err := w.frame(w.buffer[:w.used]); err != nil {
 				w.err = err
+				w.Abort()
 				return written, err
 			}
+			clear(w.buffer[:w.used])
 			w.used = 0
 		}
 	}
@@ -123,6 +127,7 @@ func (w *Writer) Close() error {
 		return w.err
 	}
 	w.closed = true
+	defer w.release()
 	if w.err != nil {
 		return w.err
 	}
@@ -135,6 +140,20 @@ func (w *Writer) Close() error {
 	}
 	w.err = w.frame(nil)
 	return w.err
+}
+
+// Abort wipes the buffered plaintext without writing a final frame. It is
+// safe to call after either success or failure.
+func (w *Writer) Abort() {
+	w.closed = true
+	w.release()
+}
+
+func (w *Writer) release() {
+	memoryguard.Clear(w.buffer[:], w.locked)
+	w.locked = false
+	w.used = 0
+	w.aead = nil
 }
 
 func (w *Writer) frame(plain []byte) error {
@@ -183,8 +202,11 @@ type Reader struct {
 	aead    cipher.AEAD
 	header  [headerSize]byte
 	pending []byte
+	buffer  [chunkSize]byte
+	locked  bool
 	counter uint64
 	done    bool
+	closed  bool
 	err     error
 }
 
@@ -204,6 +226,7 @@ func NewReader(in io.Reader, phrase string) (*Reader, error) {
 	if err != nil {
 		return nil, err
 	}
+	r.locked = memoryguard.Lock(r.buffer[:])
 	return r, nil
 }
 
@@ -214,9 +237,16 @@ func (r *Reader) Read(p []byte) (int, error) {
 	if r.err != nil {
 		return 0, r.err
 	}
+	if r.done {
+		return 0, io.EOF
+	}
+	if r.closed {
+		return 0, errors.New("Ultra Parano reader is closed")
+	}
 	for len(r.pending) == 0 && !r.done {
 		if err := r.next(); err != nil {
 			r.err = err
+			_ = r.Close()
 			return 0, err
 		}
 	}
@@ -224,6 +254,7 @@ func (r *Reader) Read(p []byte) (int, error) {
 		return 0, io.EOF
 	}
 	n := copy(p, r.pending)
+	clear(r.pending[:n])
 	r.pending = r.pending[n:]
 	return n, nil
 }
@@ -249,8 +280,9 @@ func (r *Reader) next() error {
 	copy(aad[headerSize:], length[:])
 	nonce := frameNonce(r.header[24:], r.counter)
 	r.counter++
-	plain, err := r.aead.Open(nil, nonce[:], sealed, aad[:])
+	plain, err := r.aead.Open(r.buffer[:0], nonce[:], sealed, aad[:])
 	if err != nil {
+		clear(r.buffer[:])
 		return fmt.Errorf("authenticate Ultra Parano frame: %w", err)
 	}
 	if size == 0 {
@@ -263,6 +295,7 @@ func (r *Reader) next() error {
 			return err
 		}
 		r.done = true
+		_ = r.Close()
 		return nil
 	}
 	r.pending = plain
@@ -270,6 +303,19 @@ func (r *Reader) next() error {
 }
 
 func (r *Reader) Finish() error {
+	defer r.Close()
 	_, err := io.Copy(io.Discard, r)
 	return err
+}
+
+// Close discards buffered plaintext. It does not authenticate unfinished data;
+// callers must use Finish before publishing decrypted output.
+func (r *Reader) Close() error {
+	r.closed = true
+	memoryguard.Clear(r.buffer[:], r.locked)
+	r.locked = false
+	r.pending = nil
+	r.aead = nil
+	r.in = nil
+	return nil
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/ProtonMail/go-crypto/openpgp/packet"
 	"github.com/ProtonMail/go-crypto/openpgp/s2k"
 	openpgp "github.com/ProtonMail/go-crypto/openpgp/v2"
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 )
 
 const (
@@ -59,7 +60,8 @@ func NewWriter(w io.Writer, phrase string) (io.WriteCloser, error) {
 		return nil, errors.New("Parano passphrase is empty")
 	}
 	password := []byte(phrase)
-	defer clear(password)
+	passwordLocked := memoryguard.Lock(password)
+	defer memoryguard.Clear(password, passwordLocked)
 	config := &packet.Config{
 		DefaultCipher:          packet.CipherAES256,
 		DefaultCompressionAlgo: packet.CompressionNone,
@@ -119,12 +121,14 @@ func NewReader(r io.Reader, phrase string) (*Reader, error) {
 	}
 
 	password := []byte(phrase)
-	defer clear(password)
+	passwordLocked := memoryguard.Lock(password)
+	defer memoryguard.Clear(password, passwordLocked)
 	key, cipher, err := skesk.Decrypt(password)
 	if err != nil {
 		return nil, fmt.Errorf("unlock Parano session key: %w", err)
 	}
-	defer clear(key)
+	keyLocked := memoryguard.Lock(key)
+	defer memoryguard.Clear(key, keyLocked)
 	seipd, err := seipdPacket.Decrypt(cipher, key)
 	if err != nil {
 		return nil, fmt.Errorf("open Parano data packet: %w", err)

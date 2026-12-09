@@ -212,11 +212,11 @@ jobs:
         if: github.event_name == 'pull_request'
         shell: bash
         run: |
-          bash packaging/build.sh v0.1.1
+          bash packaging/build.sh v0.1.2
           if [[ $RUNNER_OS == Linux ]]; then
-            package_version=$(dpkg-deb -f dist/KyberVault-v0.1.1-linux-amd64.deb Version)
-            test "$package_version" = 0.1.1
-            dpkg --compare-versions 0.1.1~beta2 lt "$package_version"
+            package_version=$(dpkg-deb -f dist/KyberVault-v0.1.2-linux-amd64.deb Version)
+            test "$package_version" = 0.1.2
+            dpkg --compare-versions 0.1.1 lt "$package_version"
           fi
 
   publish-main:
