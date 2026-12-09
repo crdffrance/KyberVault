@@ -130,6 +130,10 @@ func archivePath(name string, directory bool) (string, error) {
 	if directory {
 		name = strings.TrimSuffix(name, "/")
 	}
+	// Bound PAX paths before checking and allocating implicit ancestor names.
+	if len(name) > 4096 || strings.Count(name, "/") >= 256 {
+		return "", l10n.NewError("chemin trop long ou trop profond dans le coffre", "path is too long or too deep in the vault")
+	}
 	if name == "." || !fs.ValidPath(name) {
 		return "", l10n.Errorf("chemin interdit dans le coffre : %q", "path not allowed in the vault: %q", name)
 	}

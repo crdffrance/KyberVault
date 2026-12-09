@@ -45,31 +45,33 @@ func ValidateHeader(r io.Reader) error {
 }
 
 func deriveKey(phrase string, salt []byte) []byte {
-	password := []byte(phrase)
-	locked := memoryguard.Lock(password)
-	defer memoryguard.Clear(password, locked)
+	password, release := memoryguard.Buffer(len(phrase))
+	defer release()
+	copy(password, phrase)
 	return argon2.IDKey(password, salt, 3, 64*1024, 4, keySize)
 }
 
 func newAEAD(phrase string, salt []byte) (cipher.AEAD, error) {
-	key := deriveKey(phrase, salt)
-	locked := memoryguard.Lock(key)
-	defer memoryguard.Clear(key, locked)
+	derived := deriveKey(phrase, salt)
+	key, release := memoryguard.Buffer(len(derived))
+	defer release()
+	copy(key, derived)
+	clear(derived)
 	return ascon.New(key, ascon.Ascon128a)
 }
 
 // Writer authenticates each 64 KiB frame and a final empty frame. Close must
 // succeed before the output is published. It never closes the underlying writer.
 type Writer struct {
-	out     io.Writer
-	aead    cipher.AEAD
-	header  [headerSize]byte
-	buffer  [chunkSize]byte
-	locked  bool
-	used    int
-	counter uint64
-	err     error
-	closed  bool
+	out           io.Writer
+	aead          cipher.AEAD
+	header        [headerSize]byte
+	buffer        []byte
+	releaseBuffer func()
+	used          int
+	counter       uint64
+	err           error
+	closed        bool
 }
 
 func NewWriter(out io.Writer, phrase string) (*Writer, error) {
@@ -77,7 +79,7 @@ func NewWriter(out io.Writer, phrase string) (*Writer, error) {
 		return nil, errors.New("Ultra Parano passphrase is empty")
 	}
 	w := &Writer{out: out}
-	w.locked = memoryguard.Lock(w.buffer[:])
+	w.buffer, w.releaseBuffer = memoryguard.Buffer(chunkSize)
 	copy(w.header[:], magic[:])
 	if _, err := rand.Read(w.header[len(magic):]); err != nil {
 		w.Abort()
@@ -150,8 +152,10 @@ func (w *Writer) Abort() {
 }
 
 func (w *Writer) release() {
-	memoryguard.Clear(w.buffer[:], w.locked)
-	w.locked = false
+	if w.releaseBuffer != nil {
+		w.releaseBuffer()
+		w.releaseBuffer = nil
+	}
 	w.used = 0
 	w.aead = nil
 }
@@ -198,16 +202,16 @@ func frameNonce(prefix []byte, counter uint64) [ascon.NonceSize]byte {
 // Reader releases only individually authenticated frames. It rejects a
 // missing final frame and trailing ciphertext before reporting EOF.
 type Reader struct {
-	in      io.Reader
-	aead    cipher.AEAD
-	header  [headerSize]byte
-	pending []byte
-	buffer  [chunkSize]byte
-	locked  bool
-	counter uint64
-	done    bool
-	closed  bool
-	err     error
+	in            io.Reader
+	aead          cipher.AEAD
+	header        [headerSize]byte
+	pending       []byte
+	buffer        []byte
+	releaseBuffer func()
+	counter       uint64
+	done          bool
+	closed        bool
+	err           error
 }
 
 func NewReader(in io.Reader, phrase string) (*Reader, error) {
@@ -226,7 +230,7 @@ func NewReader(in io.Reader, phrase string) (*Reader, error) {
 	if err != nil {
 		return nil, err
 	}
-	r.locked = memoryguard.Lock(r.buffer[:])
+	r.buffer, r.releaseBuffer = memoryguard.Buffer(chunkSize)
 	return r, nil
 }
 
@@ -312,8 +316,10 @@ func (r *Reader) Finish() error {
 // callers must use Finish before publishing decrypted output.
 func (r *Reader) Close() error {
 	r.closed = true
-	memoryguard.Clear(r.buffer[:], r.locked)
-	r.locked = false
+	if r.releaseBuffer != nil {
+		r.releaseBuffer()
+		r.releaseBuffer = nil
+	}
 	r.pending = nil
 	r.aead = nil
 	r.in = nil

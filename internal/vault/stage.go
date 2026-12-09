@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/crdffrance/KyberVault/internal/l10n"
+	"github.com/crdffrance/KyberVault/internal/privatefs"
 )
 
 const payloadName = "payload"
@@ -54,7 +55,7 @@ func newStage(parentPath, target string) (*stage, error) {
 	}
 
 	name := ".kybervault-" + rand.Text()
-	if err := mkdirPrivate(parent, parentPath, name); err != nil {
+	if err := privatefs.Mkdir(parent, parentPath, name); err != nil {
 		parent.Close()
 		return nil, err
 	}

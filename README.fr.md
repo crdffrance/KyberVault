@@ -6,16 +6,16 @@ CRDF KyberVault chiffre des fichiers et des dossiers localement. La première ve
 
 ## Télécharger
 
-La version stable actuelle est [v0.1.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.2). Elle inclut la [nouvelle revue du chiffrement et de la mémoire](docs/SECURITY_REVIEW_2026-12-09.fr.md), la protection des buffers Ultra Parano, le choix du canal de mise à jour ainsi que les renforcements décrits dans la [revue précédente](docs/SECURITY_REVIEW_2026-12-05.fr.md). Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie aussi une préversion de développement avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
+La version stable actuelle est [v0.1.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.3). Elle inclut la [revue de sécurité de l’application, du chiffrement et de la chaîne de publication](docs/SECURITY_REVIEW_V0.1.3.fr.md), des contrôles renforcés pour les mises à jour, les fichiers temporaires et la mémoire dans tous les modes de chiffrement. Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie aussi une préversion de développement avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
 
-Les versions Alpha, Bêta et Stable restent sur les canaux numérotés et ne passent pas automatiquement sur les builds de développement `main`. Les installations alpha et bêta peuvent recevoir cette version stable depuis leur canal actuel. **Si vous utilisez v0.1.1-alpha.5, cliquez deux fois sur Mises à jour :** installez la [version relais signée v0.1.1-alpha.6](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), redémarrez, puis installez [v0.1.2](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.2). L’ancien vérificateur alpha.5 ne reconnaît pas directement les tags bêta ou stables. L’installation manuelle de v0.1.2 reste possible. Les tags protégés `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N` et `vX.Y.Z` publient respectivement les versions alpha, bêta et stables.
+Les versions Alpha, Bêta et Stable restent sur les canaux numérotés et ne passent pas automatiquement sur les builds de développement `main`. Les installations alpha et bêta peuvent recevoir cette version stable depuis leur canal actuel. **Si vous utilisez v0.1.1-alpha.5, cliquez deux fois sur Mises à jour :** installez la [version relais signée v0.1.1-alpha.6](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), redémarrez, puis installez [v0.1.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.3). L’ancien vérificateur alpha.5 ne reconnaît pas directement les tags bêta ou stables. L’installation manuelle de v0.1.3 reste possible. Les tags protégés `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N` et `vX.Y.Z` publient respectivement les versions alpha, bêta et stables.
 
-| Système | Fichier `v0.1.2` |
+| Système | Fichier `v0.1.3` |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.2-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.2-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.2-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.2-linux-amd64.deb` ou `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.3-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.3-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.3-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.3-linux-amd64.deb` ou `.tar.gz` |
 
 Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
 

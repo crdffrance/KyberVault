@@ -149,14 +149,14 @@ jobs:
             fi
           done
           sha256sum -- "${assets[@]}" > SHA256SUMS
-      - name: Sign update manifest when the signing secret is configured
+      - name: Sign the required update manifest
         shell: bash
         env:
           UPDATE_SIGNING_SEED: ${{ secrets.UPDATE_SIGNING_SEED }}
         run: |
           if [[ -z $UPDATE_SIGNING_SEED ]]; then
-            echo 'No UPDATE_SIGNING_SEED secret: publishing packages without automatic update metadata.'
-            exit 0
+            echo 'UPDATE_SIGNING_SEED is required to publish a numbered release.' >&2
+            exit 1
           fi
           go run -mod=readonly ./cmd/update-sign -tag "$TAG" -generation "$GITHUB_RUN_NUMBER" -dist dist
       - name: Attest the release files
@@ -206,12 +206,12 @@ jobs:
 
           Cette version stable peut être installée depuis les canaux Alpha ou Bêta lorsqu'elle est plus récente que la version installée. L'installation automatique exige toujours votre accord et un manifeste de mise à jour signé valide. Conservez vos fichiers originaux jusqu'à avoir testé une restauration d'essai.
           EOF
-              if [[ $TAG == v0.1.2 ]]; then
+              if [[ $TAG == v0.1.3 ]]; then
                 cat >> "$RUNNER_TEMP/release-notes.md" <<EOF
 
-          This security update wipes consumed Ultra Parano plaintext frames, cleans encryption buffers on success and failure, and requests OS memory locking for mutable secrets. [Maintainer security review]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/SECURITY_REVIEW_2026-12-09.md) · [Revue de sécurité]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/SECURITY_REVIEW_2026-12-09.fr.md). Memory locking is best effort, and this is not an independent audit.
+          This security update checks the exact package used by the installer, keeps the previous installation if rollback fails, strengthens private staging and wipes archive copy buffers in all encryption modes. [Security review]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/SECURITY_REVIEW_V0.1.3.md)
 
-          Cette mise à jour de sécurité efface les blocs de texte clair Ultra Parano consommés, nettoie les buffers en cas de succès ou d'échec et demande le verrouillage mémoire des secrets modifiables. Le verrouillage reste une protection de meilleur effort ; cette revue n'est pas un audit indépendant.
+          Cette mise à jour de sécurité vérifie le paquet effectivement utilisé, conserve l’ancienne installation si le retour arrière échoue, protège mieux les dossiers temporaires et efface les tampons de copie dans tous les modes. [Revue de sécurité]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/SECURITY_REVIEW_V0.1.3.fr.md)
           EOF
               fi
             fi

@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	"github.com/crdffrance/KyberVault/internal/l10n"
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 )
 
 func walkSources(ctx context.Context, sources []source, visit func(*os.Root, string, string, fs.FileInfo) error) error {
@@ -94,11 +95,13 @@ func sourceSize(ctx context.Context, sources []source) (int64, error) {
 
 func writeTar(ctx context.Context, writer io.Writer, sources []source, progress *meter) error {
 	archive := tar.NewWriter(writer)
+	buffer, release := memoryguard.Buffer(32 * 1024)
+	defer release()
 	err := walkSources(ctx, sources, func(root *os.Root, relative, name string, info fs.FileInfo) error {
 		if info.IsDir() {
 			return archive.WriteHeader(&tar.Header{Name: name + "/", Mode: 0o700, Typeflag: tar.TypeDir, Format: tar.FormatPAX})
 		}
-		return writeTarFile(archive, root, relative, name, info, progress)
+		return writeTarFile(archive, root, relative, name, info, progress, buffer)
 	})
 	if err != nil {
 		return err
@@ -106,7 +109,7 @@ func writeTar(ctx context.Context, writer io.Writer, sources []source, progress 
 	return archive.Close()
 }
 
-func writeTarFile(archive *tar.Writer, root *os.Root, relative, name string, info fs.FileInfo, progress *meter) error {
+func writeTarFile(archive *tar.Writer, root *os.Root, relative, name string, info fs.FileInfo, progress *meter, buffer []byte) error {
 	file, err := openRegular(root, relative, info)
 	if err != nil {
 		return err
@@ -125,7 +128,7 @@ func writeTarFile(archive *tar.Writer, root *os.Root, relative, name string, inf
 		return err
 	}
 	counted := progress.reader(file)
-	size, err := io.Copy(archive, counted)
+	size, err := copyPlaintext(archive, counted, buffer)
 	if err != nil {
 		return err
 	}
@@ -142,6 +145,8 @@ func writeTarFile(archive *tar.Writer, root *os.Root, relative, name string, inf
 func unpackTar(ctx context.Context, input io.Reader, destination *os.Root) error {
 	archive := tar.NewReader(input)
 	names := make(archiveNames)
+	buffer, release := memoryguard.Buffer(32 * 1024)
+	defer release()
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -156,13 +161,13 @@ func unpackTar(ctx context.Context, input io.Reader, destination *os.Root) error
 		if err != nil {
 			return err
 		}
-		if err := unpackEntry(archive, header, names, destination); err != nil {
+		if err := unpackEntry(archive, header, names, destination, buffer); err != nil {
 			return err
 		}
 	}
 }
 
-func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, destination *os.Root) error {
+func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, destination *os.Root, buffer []byte) error {
 	directory := header.Typeflag == tar.TypeDir
 	if !directory && header.Typeflag != tar.TypeReg {
 		return l10n.Errorf("type de fichier interdit dans le coffre : %q", "file type not allowed in the vault: %q", header.Name)
@@ -194,17 +199,24 @@ func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, de
 	if err != nil {
 		return err
 	}
-	_, copyErr := io.Copy(file, archive)
+	_, copyErr := copyPlaintext(file, archive, buffer)
 	if copyErr == nil {
 		copyErr = file.Sync()
 	}
 	return errors.Join(copyErr, file.Close())
 }
 
+func copyPlaintext(dst io.Writer, src io.Reader, buffer []byte) (int64, error) {
+	defer clear(buffer)
+	// Hide ReadFrom and WriteTo so CopyBuffer always uses the supplied buffer.
+	return io.CopyBuffer(struct{ io.Writer }{dst}, struct{ io.Reader }{src}, buffer)
+}
+
 // TAR can end before the enclosing authentication tag. Continue reading the
 // decrypted stream and only accept zero padding after the TAR end markers.
 func verifyArchiveEnd(reader io.Reader) error {
 	var block [32 * 1024]byte
+	defer clear(block[:])
 	for {
 		n, err := reader.Read(block[:])
 		for _, value := range block[:n] {

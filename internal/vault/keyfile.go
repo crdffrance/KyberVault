@@ -40,9 +40,8 @@ func GenerateKeyFile(ctx context.Context, destination string) (err error) {
 	if err != nil {
 		return err
 	}
-	secret := make([]byte, keyFileBytes)
-	secretLocked := memoryguard.Lock(secret)
-	defer memoryguard.Clear(secret, secretLocked)
+	secret, release := memoryguard.Buffer(keyFileBytes)
+	defer release()
 	if _, err := rand.Read(secret); err != nil {
 		file.Close()
 		return err
@@ -69,10 +68,9 @@ func effectiveKeyfilePhrase(phrase, name string) (string, error) {
 		return "", err
 	}
 	defer file.Close()
-	var contents [8 + keyFileBytes]byte
-	contentsLocked := memoryguard.Lock(contents[:])
-	defer memoryguard.Clear(contents[:], contentsLocked)
-	if _, err := io.ReadFull(file, contents[:]); err != nil {
+	contents, release := memoryguard.Buffer(len(keyFileMagic) + keyFileBytes)
+	defer release()
+	if _, err := io.ReadFull(file, contents); err != nil {
 		return "", l10n.NewError("fichier-clé invalide", "invalid keyfile")
 	}
 	var extra [1]byte
@@ -81,11 +79,13 @@ func effectiveKeyfilePhrase(phrase, name string) (string, error) {
 	}
 	mac := hmac.New(sha256.New, contents[8:])
 	_, _ = mac.Write([]byte("KyberVault keyfile+passphrase v1\x00"))
-	password := []byte(phrase)
-	passwordLocked := memoryguard.Lock(password)
-	defer memoryguard.Clear(password, passwordLocked)
+	password, releasePassword := memoryguard.Buffer(len(phrase))
+	defer releasePassword()
+	copy(password, phrase)
 	_, _ = mac.Write(password)
-	return base64.RawStdEncoding.EncodeToString(mac.Sum(nil)), nil
+	digest := mac.Sum(nil)
+	defer clear(digest)
+	return base64.RawStdEncoding.EncodeToString(digest), nil
 }
 
 func readKeyfileHeader(reader *bufio.Reader) (bool, error) {

@@ -3,6 +3,7 @@ package vault
 
 import (
 	"bufio"
+	"bytes"
 	"compress/zlib"
 	"context"
 	"errors"
@@ -217,11 +218,15 @@ func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context
 			return err
 		}
 		compressed := zlib.NewWriter(plain)
-		if err := writeTar(ctx, compressed, sources, count); err != nil {
+		tarBytes := &countingWriter{writer: compressed}
+		if err := writeTar(ctx, tarBytes, sources, count); err != nil {
 			return err
 		}
 		if err := compressed.Close(); err != nil {
 			return err
+		}
+		if tarBytes.size > expandedArchiveLimit(plain.size) {
+			return expandedArchiveError()
 		}
 	} else if err := writeTar(ctx, plain, sources, count); err != nil {
 		return err
@@ -258,18 +263,19 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if err != nil {
 		return err
 	}
-	mode, requiresKeyFile, err := inspectEnvelope(bufio.NewReader(ctxReader{ctx: ctx, reader: input}))
+	count.start(ciphertextSize)
+	var ciphertext io.Reader = input
+	if signature != nil {
+		ciphertext = io.TeeReader(input, signature.digest)
+	}
+	// Reuse the bytes already read for header inspection without reopening
+	// the path or hashing the same bytes twice.
+	stream := count.reader(ciphertext)
+	var header bytes.Buffer
+	mode, requiresKeyFile, err := inspectEnvelope(bufio.NewReader(io.TeeReader(stream, &header)))
 	if err != nil {
 		return err
 	}
-	if err := input.Close(); err != nil {
-		return err
-	}
-	input, _, err = openVaultArchive(req.Archive, true)
-	if err != nil {
-		return err
-	}
-	defer input.Close()
 	parent, target, err := destinationPath(req.Destination)
 	if err != nil {
 		return err
@@ -279,18 +285,9 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 		return err
 	}
 	defer destination.finish(&err)
-	count.start(ciphertextSize)
-	var ciphertext io.Reader = input
-	if signature != nil {
-		ciphertext = io.TeeReader(input, signature.digest)
-	}
-	bufferedCiphertext := bufio.NewReader(count.reader(ciphertext))
-	actualKeyfile, err := readKeyfileHeader(bufferedCiphertext)
-	if err != nil {
+	bufferedCiphertext := bufio.NewReader(io.MultiReader(&header, stream))
+	if _, err := readKeyfileHeader(bufferedCiphertext); err != nil {
 		return err
-	}
-	if actualKeyfile != requiresKeyFile {
-		return errors.New("vault header changed")
 	}
 	if requiresKeyFile {
 		if req.KeyFile == "" {
@@ -310,11 +307,12 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if ascon != nil {
 		defer ascon.Close()
 	}
-	root, err := destination.directory()
+	archiveReader, finishPayload, closePayload, err := openPayload(plain, ciphertextSize)
 	if err != nil {
 		return err
 	}
-	archiveReader, finishPayload, err := openPayload(plain, ciphertextSize)
+	defer closePayload()
+	root, err := destination.directory()
 	if err != nil {
 		return err
 	}

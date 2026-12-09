@@ -59,9 +59,9 @@ func NewWriter(w io.Writer, phrase string) (io.WriteCloser, error) {
 	if phrase == "" {
 		return nil, errors.New("Parano passphrase is empty")
 	}
-	password := []byte(phrase)
-	passwordLocked := memoryguard.Lock(password)
-	defer memoryguard.Clear(password, passwordLocked)
+	password, releasePassword := memoryguard.Buffer(len(phrase))
+	defer releasePassword()
+	copy(password, phrase)
 	config := &packet.Config{
 		DefaultCipher:          packet.CipherAES256,
 		DefaultCompressionAlgo: packet.CompressionNone,
@@ -120,16 +120,18 @@ func NewReader(r io.Reader, phrase string) (*Reader, error) {
 		return nil, ErrUnsupportedProfile
 	}
 
-	password := []byte(phrase)
-	passwordLocked := memoryguard.Lock(password)
-	defer memoryguard.Clear(password, passwordLocked)
+	password, releasePassword := memoryguard.Buffer(len(phrase))
+	defer releasePassword()
+	copy(password, phrase)
 	key, cipher, err := skesk.Decrypt(password)
 	if err != nil {
 		return nil, fmt.Errorf("unlock Parano session key: %w", err)
 	}
-	keyLocked := memoryguard.Lock(key)
-	defer memoryguard.Clear(key, keyLocked)
-	seipd, err := seipdPacket.Decrypt(cipher, key)
+	sessionKey, releaseKey := memoryguard.Buffer(len(key))
+	defer releaseKey()
+	copy(sessionKey, key)
+	clear(key)
+	seipd, err := seipdPacket.Decrypt(cipher, sessionKey)
 	if err != nil {
 		return nil, fmt.Errorf("open Parano data packet: %w", err)
 	}

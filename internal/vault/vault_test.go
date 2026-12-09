@@ -439,6 +439,17 @@ func TestPassphraseWordlist(t *testing.T) {
 	}
 }
 
+func TestArchivePathBounds(t *testing.T) {
+	if _, err := archivePath(strings.Repeat("normal/", 40)+"file.txt", false); err != nil {
+		t.Fatalf("ordinary nested path rejected: %v", err)
+	}
+	for _, name := range []string{strings.Repeat("a/", 256) + "file", strings.Repeat(strings.Repeat("a", 240)+"/", 18) + "file"} {
+		if _, err := archivePath(name, false); err == nil {
+			t.Fatal("oversized archive path accepted")
+		}
+	}
+}
+
 func FuzzArchivePaths(f *testing.F) {
 	for _, name := range []string{"photos/été.png", "../data", "config/NUL.txt", "foo\\bar", "/absolute", "folder/"} {
 		f.Add(name, true)
