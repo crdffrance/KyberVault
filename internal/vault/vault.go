@@ -188,13 +188,14 @@ func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context
 			return err
 		}
 	}
-	var outer io.WriteCloser
+	var outer *ultra.Writer
 	if req.Mode == ModeUltraParano {
 		var err error
 		outer, err = ultra.NewWriter(file, req.Passphrase)
 		if err != nil {
 			return err
 		}
+		defer outer.Abort()
 		file = outer
 	}
 	var pgp io.WriteCloser
@@ -306,6 +307,9 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if err != nil {
 		return err
 	}
+	if ascon != nil {
+		defer ascon.Close()
+	}
 	root, err := destination.directory()
 	if err != nil {
 		return err
@@ -348,6 +352,12 @@ func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, cipherte
 	}
 	cascade := mode == ModeParano || mode == ModeUltraParano
 	var ascon *ultra.Reader
+	opened := false
+	defer func() {
+		if !opened && ascon != nil {
+			_ = ascon.Close()
+		}
+	}()
 	if mode == ModeUltraParano {
 		if req.Passphrase == "" {
 			return nil, nil, nil, l10n.NewError("le mode Ultra Parano exige la phrase du coffre", "Ultra Parano mode requires the vault passphrase")
@@ -417,5 +427,6 @@ func openEncryption(ctx context.Context, req DecryptRequest, mode Mode, cipherte
 	if err != nil {
 		return nil, nil, nil, l10n.Errorf("phrase ou clé incorrecte, ou coffre altéré : %w", "incorrect passphrase or key, or damaged vault: %w", err)
 	}
+	opened = true
 	return ctxReader{ctx: ctx, reader: reader}, outer, ascon, nil
 }

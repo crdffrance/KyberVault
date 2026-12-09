@@ -206,6 +206,14 @@ jobs:
 
           Cette version stable peut être installée depuis les canaux Alpha ou Bêta lorsqu'elle est plus récente que la version installée. L'installation automatique exige toujours votre accord et un manifeste de mise à jour signé valide. Conservez vos fichiers originaux jusqu'à avoir testé une restauration d'essai.
           EOF
+              if [[ $TAG == v0.1.2 ]]; then
+                cat >> "$RUNNER_TEMP/release-notes.md" <<EOF
+
+          This security update wipes consumed Ultra Parano plaintext frames, cleans encryption buffers on success and failure, and requests OS memory locking for mutable secrets. [Maintainer security review]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/SECURITY_REVIEW_2026-12-09.md) · [Revue de sécurité]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/SECURITY_REVIEW_2026-12-09.fr.md). Memory locking is best effort, and this is not an independent audit.
+
+          Cette mise à jour de sécurité efface les blocs de texte clair Ultra Parano consommés, nettoie les buffers en cas de succès ou d'échec et demande le verrouillage mémoire des secrets modifiables. Le verrouillage reste une protection de meilleur effort ; cette revue n'est pas un audit indépendant.
+          EOF
+              fi
             fi
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
               "${create_flags[@]}" --title "CRDF KyberVault $TAG" --notes-file "$RUNNER_TEMP/release-notes.md"

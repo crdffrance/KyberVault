@@ -11,6 +11,7 @@ import (
 	"io"
 
 	"github.com/crdffrance/KyberVault/internal/l10n"
+	"github.com/crdffrance/KyberVault/internal/memoryguard"
 )
 
 var (
@@ -40,7 +41,8 @@ func GenerateKeyFile(ctx context.Context, destination string) (err error) {
 		return err
 	}
 	secret := make([]byte, keyFileBytes)
-	defer clear(secret)
+	secretLocked := memoryguard.Lock(secret)
+	defer memoryguard.Clear(secret, secretLocked)
 	if _, err := rand.Read(secret); err != nil {
 		file.Close()
 		return err
@@ -68,7 +70,8 @@ func effectiveKeyfilePhrase(phrase, name string) (string, error) {
 	}
 	defer file.Close()
 	var contents [8 + keyFileBytes]byte
-	defer clear(contents[:])
+	contentsLocked := memoryguard.Lock(contents[:])
+	defer memoryguard.Clear(contents[:], contentsLocked)
 	if _, err := io.ReadFull(file, contents[:]); err != nil {
 		return "", l10n.NewError("fichier-clé invalide", "invalid keyfile")
 	}
@@ -78,7 +81,10 @@ func effectiveKeyfilePhrase(phrase, name string) (string, error) {
 	}
 	mac := hmac.New(sha256.New, contents[8:])
 	_, _ = mac.Write([]byte("KyberVault keyfile+passphrase v1\x00"))
-	_, _ = mac.Write([]byte(phrase))
+	password := []byte(phrase)
+	passwordLocked := memoryguard.Lock(password)
+	defer memoryguard.Clear(password, passwordLocked)
+	_, _ = mac.Write(password)
 	return base64.RawStdEncoding.EncodeToString(mac.Sum(nil)), nil
 }
 

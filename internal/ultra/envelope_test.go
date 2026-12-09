@@ -83,7 +83,44 @@ func TestEnvelopeRejectsWrongPhraseAndDamagedFrames(t *testing.T) {
 			if err == nil {
 				t.Fatal("altered envelope was accepted")
 			}
+			if reader != nil && !reader.closed {
+				t.Fatal("reader kept its plaintext buffer locked after an error")
+			}
 		})
+	}
+}
+
+func TestPlaintextBuffersAreWipedAfterUse(t *testing.T) {
+	var output bytes.Buffer
+	writer, err := NewWriter(&output, "memory fixture phrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writer.Write([]byte("secret frame contents")); err != nil {
+		t.Fatal(err)
+	}
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(writer.buffer[:], []byte("secret")) {
+		t.Fatal("writer retained plaintext after Close")
+	}
+	reader, err := NewReader(bytes.NewReader(output.Bytes()), "memory fixture phrase")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var part [6]byte
+	if _, err := io.ReadFull(reader, part[:]); err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(reader.buffer[:len(part)], make([]byte, len(part))) {
+		t.Fatal("reader retained consumed plaintext")
+	}
+	if err := reader.Finish(); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains(reader.buffer[:], []byte("contents")) || !reader.closed {
+		t.Fatal("reader retained plaintext after Finish")
 	}
 }
 
