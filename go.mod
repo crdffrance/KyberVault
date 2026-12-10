@@ -9,7 +9,7 @@ require (
 	github.com/cloudflare/circl v1.6.3
 	github.com/klauspost/reedsolomon v1.13.3
 	golang.org/x/crypto v0.55.0
-	golang.org/x/sys v0.50.0
+	golang.org/x/sys v0.51.0
 	golang.org/x/text v0.44.0
 )
 
