@@ -6,7 +6,7 @@ require (
 	filippo.io/age v1.4.0
 	fyne.io/fyne/v2 v2.8.3
 	github.com/ProtonMail/go-crypto v1.5.2
-	github.com/cloudflare/circl v1.6.3
+	github.com/cloudflare/circl v1.6.5
 	github.com/klauspost/reedsolomon v1.13.3
 	golang.org/x/crypto v0.55.0
 	golang.org/x/sys v0.50.0
