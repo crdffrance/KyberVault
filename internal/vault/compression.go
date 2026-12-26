@@ -17,15 +17,16 @@ var compressedPayloadMagic = [8]byte{0x89, 'K', 'V', 'Z', 'L', 'I', 'B', 1}
 
 const maxExpandedArchive = int64(16) << 40
 
+// RFC 1951 permits a match of 258 bytes per pair of Huffman codes,
+// each at least one bit.
+const maxDeflateRatio = 1032
+
 func expandedArchiveLimit(ciphertextSize int64) int64 {
-	// RFC 1951 permits a match of 258 bytes per pair of Huffman codes,
-	// each at least one bit. This bounds the ratio at 1032 bytes per byte.
-	const ratio = 1032
 	const slack = 64 << 20
-	if ciphertextSize > (math.MaxInt64-slack)/ratio {
+	if ciphertextSize > (math.MaxInt64-slack)/maxDeflateRatio {
 		return maxExpandedArchive
 	}
-	return min(maxExpandedArchive, max(1<<30, ciphertextSize*ratio+slack))
+	return min(maxExpandedArchive, max(1<<30, ciphertextSize*maxDeflateRatio+slack))
 }
 
 func expandedArchiveError() error {

@@ -66,6 +66,16 @@ func (p *progressTracker) observe(progress vault.Progress, now time.Time) progre
 	return estimate
 }
 
+func progressPercent(p vault.Progress) int {
+	if p.Total <= 0 || p.Processed <= 0 {
+		return 0
+	}
+	if p.Processed >= p.Total {
+		return 100
+	}
+	return min(99, int(100*float64(p.Processed)/float64(p.Total)))
+}
+
 func (d *desktop) refreshMetrics(progress vault.Progress, now time.Time) {
 	estimate := d.progressRate.observe(progress, now)
 	if !dataPhase(progress.Phase) || progress.Total <= 0 && progress.Processed <= 0 {
@@ -74,8 +84,7 @@ func (d *desktop) refreshMetrics(progress vault.Progress, now time.Time) {
 	}
 	parts := make([]string, 0, 4)
 	if progress.Total > 0 {
-		percent := min(100, max(0, 100*float64(progress.Processed)/float64(progress.Total)))
-		parts = append(parts, fmt.Sprintf("%.0f %%", percent))
+		parts = append(parts, fmt.Sprintf("%d %%", progressPercent(progress)))
 		parts = append(parts, d.dataSize(progress.Processed)+" / "+d.dataSize(progress.Total))
 	} else {
 		parts = append(parts, d.dataSize(progress.Processed))

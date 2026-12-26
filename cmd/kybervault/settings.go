@@ -18,6 +18,7 @@ const (
 	appearancePreference               = "interface-appearance"
 	startupUpdatePreference            = "check-updates-on-startup"
 	updateChannelPreference            = "update-channel"
+	notificationPreference             = "vault-notifications"
 )
 
 func preferredAppearance(prefs fyne.Preferences) appearance {
@@ -44,17 +45,18 @@ func preferredUpdateChannel(prefs fyne.Preferences) string {
 }
 
 type settingsForm struct {
-	language   *widget.Select
-	appearance *widget.Select
-	updates    *widget.Check
-	channel    *widget.Select
-	systemName string
-	lightName  string
-	darkName   string
-	stableName string
-	betaName   string
-	alphaName  string
-	content    fyne.CanvasObject
+	notifications *widget.Check
+	language      *widget.Select
+	appearance    *widget.Select
+	updates       *widget.Check
+	channel       *widget.Select
+	systemName    string
+	lightName     string
+	darkName      string
+	stableName    string
+	betaName      string
+	alphaName     string
+	content       fyne.CanvasObject
 }
 
 func (d *desktop) newSettingsForm() *settingsForm {
@@ -81,6 +83,8 @@ func (d *desktop) newSettingsForm() *settingsForm {
 	default:
 		f.appearance.SetSelected(f.systemName)
 	}
+	f.notifications = widget.NewCheck(d.t("Notifier la fin du chiffrement ou du déchiffrement", "Notify me when encryption or decryption finishes"), nil)
+	f.notifications.SetChecked(notificationsEnabled(d.preferences))
 	f.updates = widget.NewCheck(d.t("Vérifier au démarrage", "Check when the app opens"), nil)
 	f.updates.SetChecked(checkUpdatesOnStartup(d.preferences))
 	f.channel = widget.NewSelect([]string{f.stableName, f.betaName, f.alphaName}, nil)
@@ -101,8 +105,8 @@ func (d *desktop) newSettingsForm() *settingsForm {
 		f.channel.Disable()
 	}
 	updateHint := wrappingLabel(d.t(
-		"Bêta inclut Stable ; Alpha inclut Bêta et Stable. Seules les versions plus récentes et signées sont proposées. Le passage vers ou depuis Développement demande une installation manuelle.",
-		"Beta includes Stable; Alpha includes Beta and Stable. Only newer signed versions are offered. Switching to or from Development requires manual installation.",
+		"Bêta inclut Stable. Alpha inclut les deux. Seules les versions plus récentes et signées sont proposées. Le canal Développement exige une installation manuelle pour en changer.",
+		"Beta includes Stable. Alpha includes both. Only newer signed versions are offered. Switching to or from Development requires manual installation.",
 	))
 	updateHint.Importance = widget.LowImportance
 	interfaceForm := widget.NewForm(
@@ -112,6 +116,7 @@ func (d *desktop) newSettingsForm() *settingsForm {
 	f.content = container.NewVBox(
 		widget.NewLabelWithStyle(d.t("Interface", "Interface"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		interfaceForm,
+		f.notifications,
 		widget.NewSeparator(),
 		widget.NewLabelWithStyle(d.t("Mises à jour", "Updates"), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		widget.NewForm(widget.NewFormItem(d.t("Canal", "Channel"), f.channel)),
@@ -130,6 +135,7 @@ func (f *settingsForm) save(d *desktop) {
 		selectedAppearance = appearanceDark
 	}
 	if d.preferences != nil {
+		d.preferences.SetBool(notificationPreference, f.notifications.Checked)
 		d.preferences.SetBool(startupUpdatePreference, f.updates.Checked)
 		d.preferences.SetString(appearancePreference, string(selectedAppearance))
 		if channel := update.EffectiveChannel(Version, ""); channel != "" && channel != "main" {
@@ -159,7 +165,7 @@ func (d *desktop) newSettingsDialog() (*dialog.ConfirmDialog, *settingsForm) {
 				f.save(d)
 			}
 		}, d.window)
-	popup.Resize(fyne.NewSize(500, 385))
+	popup.Resize(fyne.NewSize(520, 465))
 	return popup, f
 }
 

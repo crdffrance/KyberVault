@@ -23,15 +23,22 @@ Chaque pull request, push sur `main` et build de release numérotée exécute la
 | Nettoyage des secrets après échec ou annulation | `TestFailedRestoreClearsEnteredPassphrases` vérifie les deux champs après un déchiffrement échoué ; `TestOperationCleanupRunsOnFailureAndCancellation` exerce les rappels de fin ; `TestCanceledParanoDialogDiscardsGeneratedPhrase` vérifie l’abandon d’une fenêtre. |
 | Passage du paquet Debian | `TestDebianInstallerChecksPrivateCopyBeforeInvokingPackageManager` vérifie qu’un paquet changé n’atteint pas un installateur factice et que la copie privée est supprimée. Il ne lance ni `pkexec` ni `dpkg`. |
 
+## Contrôles de la v0.1.4
+
+- `TestReleasedVaultCompatibility` restaure 14 coffres synthétiques figés issus des six alphas, des deux bêtas et des stables v0.1.1 à v0.1.3. Les six combinaisons de protection et de cascade sont représentées. Les identités et fichiers-clés dans `internal/vault/testdata/compat` sont des données de test publiques, à ne jamais réutiliser.
+- `TestDestinationSpace*` vérifie les calculs pour 400 Gio, les dépassements de capacité, les statistiques indisponibles, le manque de place avant ou pendant la restauration, les volumes compressés, la correction et le nettoyage du dossier temporaire.
+- Les tests des boutons **Copier** utilisent une horloge simulée pour vérifier l’expiration à 30 secondes, les copies successives et le respect d’un texte de remplacement. Les noms aléatoires sont testés avec le changement de langue, les suffixes et la personnalisation du nom.
+- Les tests de l’interface couvrent le bilan, les raccourcis, les préférences et la confidentialité des notifications, les transitions de progression et la correspondance entre l’aperçu et le JSON exporté. Il reste à observer les notifications et les indicateurs natifs sur de vrais bureaux.
+
 D’autres tests couvrent la sélection des modes dans l’interface et la reconnaissance des coffres, les échecs de signature détachée, les entrées TAR dangereuses, les étiquettes d’authentification finales altérées, les profils OpenPGP, les signatures de mise à jour et les calculs de progression. Ces régressions vérifient les cas spécifiés ; elles ne prouvent pas que toute entrée ou condition système possible est sûre.
 
-Le test de fichier creux vérifie les calculs de taille sur 64 bits sans lire 5 Gio. Il ne reproduit ni une restauration réelle de 400 Gio, ni les quotas de disque ou le manque d’espace ; le diagnostic de l’échec signalé attend le message exact et l’espace disponible.
+La CI Linux exécute aussi `TestLargeVaultRoundTrip`. Elle chiffre puis restaure réellement 5 Gio et 137 octets en Ultra Parano avec compression et arrondi de taille, puis compare les empreintes SHA-256 des fichiers. Pour reproduire cet essai sur un volume disposant d’au moins 6 Gio libres sous Linux ou macOS, lancez `KYBERVAULT_LARGE_TEST=1 go test -count=1 -run '^TestLargeVaultRoundTrip$' ./internal/vault`. Les contrôles à 400 Gio portent sur les calculs. L’incident signalé à cette taille reste à reproduire avec le message exact et l’espace disponible.
 
 `TestReleaseListPaginatesBeyondFormerTotalSizeLimit` fournit une liste de releases semblable à celle de GitHub, plus grande que l’ancienne limite totale de 128 Kio. Il vérifie que le vérificateur lit la page suivante au lieu d’échouer avant le contrôle du manifeste. D’autres tests vérifient les manifestes signés, l’ordre des canaux de publication et la détection des paquets de mise à jour modifiés.
 
 ## Exécution locale
 
-Installez Go 1.27.4 et les [prérequis Fyne](https://docs.fyne.io/started/quick/) de votre plateforme. À la racine du dépôt :
+Installez Go 1.27.5 et les [prérequis Fyne](https://docs.fyne.io/started/quick/) de votre plateforme. À la racine du dépôt :
 
 ```sh
 go vet -mod=readonly -trimpath ./...
@@ -44,7 +51,7 @@ Sous Linux, exécutez le détecteur de concurrence comme en CI :
 go test -mod=readonly -race -count=1 ./...
 ```
 
-Les images de documentation sont produites par un test Fyne sans écran, avec des fichiers et une clé publique d’exemple. La mention `dev` dans les captures désigne le build depuis les sources ; les paquets publiés affichent leur véritable tag. Pour régénérer les douze captures :
+Les images de documentation sont produites par un test Fyne sans écran, avec des fichiers et une clé publique d’exemple. Les seize captures affichent `v0.1.4` avec des mesures simulées pour le bilan et un exemple de diagnostic. Régénérez-les avec cette commande.
 
 ```sh
 KYBERVAULT_SCREENSHOT_DIR=/tmp/kybervault-screenshots go test -mod=readonly -tags docscreenshot ./cmd/kybervault -run '^TestDocumentationScreenshots$' -count=1

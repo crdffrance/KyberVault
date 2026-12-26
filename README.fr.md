@@ -6,16 +6,16 @@ CRDF KyberVault chiffre des fichiers et des dossiers localement. La première ve
 
 ## Télécharger
 
-La version stable actuelle est [v0.1.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.3). Elle inclut la [revue de sécurité de l’application, du chiffrement et de la chaîne de publication](docs/SECURITY_REVIEW_V0.1.3.fr.md), des contrôles renforcés pour les mises à jour, les fichiers temporaires et la mémoire dans tous les modes de chiffrement. Choisissez le paquet adapté dans **Assets**, conservez vos fichiers originaux et vérifiez la restauration d’un coffre d’exemple. Chaque push réussi sur `main` publie aussi une préversion de développement avec les builds Windows, macOS et Linux testés, `SHA256SUMS`, un SBOM CycloneDX des dépendances et des attestations de provenance GitHub.
+La version stable [v0.1.4](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.4) ajoute les noms de coffre aléatoires, des contrôles d’espace disque et des diagnostics locaux. Le format des coffres reste inchangé. Choisissez le paquet de votre système dans **Assets** et testez une restauration avant de supprimer des originaux. Consultez la [revue de sécurité de la v0.1.3](docs/SECURITY_REVIEW_V0.1.3.fr.md) et les [tests de compatibilité](docs/TESTING.fr.md). Chaque push réussi sur `main` publie également une préversion de développement avec les paquets testés, les empreintes SHA-256, l’inventaire CycloneDX des dépendances et les attestations de provenance GitHub.
 
-Les versions Alpha, Bêta et Stable restent sur les canaux numérotés et ne passent pas automatiquement sur les builds de développement `main`. Les installations alpha et bêta peuvent recevoir cette version stable depuis leur canal actuel. **Si vous utilisez v0.1.1-alpha.5, cliquez deux fois sur Mises à jour :** installez la [version relais signée v0.1.1-alpha.6](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), redémarrez, puis installez [v0.1.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.3). L’ancien vérificateur alpha.5 ne reconnaît pas directement les tags bêta ou stables. L’installation manuelle de v0.1.3 reste possible. Les tags protégés `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N` et `vX.Y.Z` publient respectivement les versions alpha, bêta et stables.
+Les versions Alpha, Bêta et Stable restent sur les canaux numérotés et ne passent pas automatiquement sur les builds de développement `main`. Les installations alpha et bêta peuvent recevoir cette version stable depuis leur canal actuel. **Si vous utilisez v0.1.1-alpha.5, cliquez deux fois sur Mises à jour :** installez la [version relais signée v0.1.1-alpha.6](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), redémarrez, puis installez [v0.1.4](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.4). L’ancien vérificateur alpha.5 ne reconnaît pas directement les tags bêta ou stables. L’installation manuelle de v0.1.4 reste possible. Les tags protégés `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N` et `vX.Y.Z` publient respectivement les versions alpha, bêta et stables.
 
-| Système | Fichier `v0.1.3` |
+| Système | Fichier `v0.1.4` |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.3-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.3-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.3-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.3-linux-amd64.deb` ou `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.4-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.4-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.4-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.4-linux-amd64.deb` ou `.tar.gz` |
 
 Ces versions ne sont **pas signées avec des certificats Windows ou Apple**, et les paquets macOS ne sont **pas notarisés**. Leur bundle macOS possède une signature ad hoc valide en interne, mais Gatekeeper demande toujours une autorisation explicite. Vérifiez les sommes SHA-256 et la [provenance des builds et les instructions d'installation](packaging/README.fr.md) avant utilisation.
 
@@ -29,13 +29,13 @@ Si une ancienne version affiche **`update check failed: release list exceeds its
 
 ## Captures d’écran
 
-Ces captures représentent l’interface actuelle avec des fichiers, une clé d’exemple et le libellé de version `v0.1.2`. Le paquet publié affiche aussi son numéro de build.
+Ces captures de la v0.1.4 utilisent des fichiers, clés et mesures d’exemple. Les valeurs de débit illustrent l’interface.
 
 **Un seul espace pour les fichiers, les dossiers et les coffres.**
 
 ![Accueil de CRDF KyberVault avec la version, les boutons Mises à jour, Réglages et À propos, et la sélection de fichiers et dossiers](docs/screenshots/home-fr.png)
 
-**Les réglages permettent de choisir la langue, l’apparence, le canal de mise à jour signé et la recherche au démarrage.**
+**Dans Réglages, choisissez la langue, l’apparence, les notifications et le canal de mise à jour.**
 
 ![Réglages de CRDF KyberVault avec la langue, l’apparence, le canal Stable et la vérification au démarrage cochée par défaut](docs/screenshots/settings-fr.png)
 
@@ -43,9 +43,9 @@ Ces captures représentent l’interface actuelle avec des fichiers, une clé d�
 
 ![CRDF KyberVault chiffre un fichier et un dossier avec une clé post-quantique, le mode Parano et l’arrondi de taille](docs/screenshots/encrypt-parano-fr.png)
 
-**Ultra Parano ajoute une troisième famille ; la compression, le fractionnement et la correction facultatifs sont affichés dessous.**
+**Les options d’archive permettent de donner un nom aléatoire au coffre, de le compresser, de le fractionner et d’ajouter des données de correction.**
 
-![CRDF KyberVault affiche l’option Ultra Parano et la destination de l’archive automatique](docs/screenshots/encrypt-ultra-fr.png)
+![Options d’archive avec nom aléatoire et coffre Ultra Parano fractionné](docs/screenshots/encrypt-ultra-fr.png)
 
 **Un fichier seul donne son nom au coffre proposé ; la phrase secrète donne accès aux deux cascades et au fichier-clé facultatif.**
 
@@ -55,6 +55,15 @@ Ces captures représentent l’interface actuelle avec des fichiers, une clé d�
 
 ![CRDF KyberVault affiche le formulaire de déchiffrement et la confirmation pour un coffre non signé](docs/screenshots/decrypt-fr.png)
 
+<details>
+<summary>Voir le bilan en mode sombre et un exemple de diagnostic local</summary>
+
+![Bilan après chiffrement avec durée, débit moyen, taille finale et gain net](docs/screenshots/completion-fr.png)
+
+![Aperçu du diagnostic local avant export pour un manque d’espace](docs/screenshots/diagnostic-fr.png)
+
+</details>
+
 ## Utilisation
 
 Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les sélecteurs. CRDF KyberVault affiche **Chiffrer** pour un lot de fichiers ou de dossiers et **Déchiffrer** lorsqu’il reconnaît un coffre. L’archive est automatique : fichiers, dossiers et exécutables binaires sont réunis dans un seul coffre sans case supplémentaire. Le coffre préserve l’arborescence et les dossiers vides. Sur les systèmes Unix, les exécutables restaurés conservent le droit d’exécution du propriétaire. Les liens symboliques et fichiers spéciaux ne sont pas inclus.
@@ -62,6 +71,18 @@ Déposez des fichiers et des dossiers dans la fenêtre ou ouvrez-les avec les s�
 Avec un seul élément sélectionné, le nom proposé reprend celui du fichier ou du dossier : `rapport.pdf` devient `rapport.pdf.tar.age`, `rapport.pdf.tar.age.pgp` en mode Parano ou `rapport.pdf.tar.age.pgp.ascon` en mode Ultra Parano. Pour plusieurs éléments, le nom proposé est `Archive`. La destination reste modifiable avant chiffrement. La version actuelle apparaît dans l’en-tête ; cliquez sur **À propos** pour voir la version complète et le numéro de build. La même fenêtre est accessible depuis **Aide → À propos de KyberVault** dans la barre de menus. Ouvrez **Réglages** dans l’en-tête ou **Réglages → Préférences** dans le menu pour choisir la langue, suivre l’apparence claire/sombre du système ou la remplacer, choisir le canal des mises à jour signées et configurer la recherche au démarrage. Les choix sont conservés au prochain lancement.
 
 Pendant le chiffrement, le déchiffrement et la création des données de correction, la zone d'état affiche les données traitées, la progression, le débit et une estimation du temps restant. Le contrôle final de l'intégrité est affiché séparément, car sa durée ne peut pas être déduite du nombre d'octets.
+
+### Nouveautés de la v0.1.4
+
+- **Nom du coffre** — Dans **Options d’archive**, cochez **Nom de coffre aléatoire** pour masquer le nom de la source. L’extension et la taille approximative restent visibles. Les noms d’origine sont conservés à l’intérieur. Décochez l’option pour retrouver le nom proposé ou saisissez un autre nom dans **Modifier**. L’option reste active pendant la session. Si vous videz la sélection, la suivante recevra un nouveau nom.
+- **Presse-papiers** — Après un clic sur **Copier** pour une phrase secrète, KyberVault tente de la retirer après 30 secondes ou à la fermeture normale de la fenêtre si le texte correspond toujours. Une nouvelle copie relance le délai. Les clés publiques, les copies manuelles depuis un champ et l’historique du système restent hors de ce mécanisme.
+- **Suivi** — La progression apparaît également dans la barre des tâches Windows et le Dock macOS lorsque le pourcentage est connu. Le bilan de réussite donne la durée, le débit moyen sur la durée totale et la taille produite. Le gain net éventuel compare le coffre complet aux données sources, correction et remplissage compris.
+- **Notifications** — Activées par défaut, elles signalent la réussite ou l’échec du chiffrement et du déchiffrement sans nom de fichier. Vous pouvez les désactiver dans **Réglages**. Le système peut demander une autorisation ou en limiter l’affichage.
+- **Raccourcis** — Ouvrez un fichier avec `Ctrl+O`, ajoutez un dossier avec `Ctrl+Maj+O` et ouvrez les réglages avec `Ctrl+,`. Sur macOS, utilisez `⌘` à la place de `Ctrl`.
+- **Espace disque** — Avant de chiffrer, KyberVault estime le minimum nécessaire sur le volume cible. Il vérifie aussi la place pour les données de correction et chaque fichier à restaurer. Le contenu compressé peut demander bien plus que ce minimum. L’espace ne peut pas être réservé et certains volumes ne communiquent aucune estimation.
+- **Diagnostic local** — En cas d’échec, cliquez sur **Diagnostic…**, vérifiez l’aperçu puis utilisez **Exporter…** pour choisir un dossier. Le rapport JSON comprend la version, le système, l’architecture, l’opération, l’étape, la catégorie d’erreur et parfois le pourcentage. Il exclut les noms, chemins, messages bruts et secrets. Aucun envoi automatique n’a lieu.
+
+### Modes de protection
 
 | Protection | Cascade | Ce qu’il faut pour ouvrir le coffre | Format |
 |---|---|---|---|
@@ -108,14 +129,14 @@ Le modèle de menace couvre la copie et l’altération du coffre. L’appareil,
 
 ## Développer
 
-Avec Go 1.27.4 et la chaîne C de votre plateforme prête pour Fyne, les commandes suivantes exécutent les tests puis lancent l’application. [Prérequis de Fyne](https://docs.fyne.io/started/quick/)
+Avec Go 1.27.5 et la chaîne C de votre plateforme prête pour Fyne, les commandes suivantes exécutent les tests puis lancent l’application. [Prérequis de Fyne](https://docs.fyne.io/started/quick/)
 
 ```sh
 go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-Le moteur et l’interface se testent séparément. Le test `docscreenshot` produit les douze captures à partir de l’interface Fyne réelle avec des données d’exemple ; la CI Linux les joint aux pull requests dans l’artefact `documentation-screenshots` pour vérification. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
+Le moteur et l’interface se testent séparément. Le test `docscreenshot` produit les seize captures à partir de l’interface Fyne réelle avec des données d’exemple ; la CI Linux les joint aux pull requests dans l’artefact `documentation-screenshots` pour vérification. Les instructions pour les paquets natifs, les signatures et les attestations sont dans le guide de publication. [Guide de publication](packaging/README.fr.md)
 
 Chaque pull request et push sur `main` exécute sans cache les tests de chiffrement et déchiffrement sur Windows, macOS Intel, macOS Apple Silicon et Linux. Les tests de bout en bout couvrent les six combinaisons de protection et de cascade avec fichiers, dossiers, fichiers vides et binaires, droits d’exécution et arrondi de taille. D’autres scénarios rejettent les mauvais secrets, les coffres altérés, l’annulation et les destinations existantes ; ils restaurent aussi un coffre Parano signé avec sa clé de secours. Linux exécute les tests avec le détecteur de concurrence, et une tâche hebdomadaire soumet les chemins d’archive et en-têtes chiffrés au fuzzing. [Workflow CI](.github/workflows/ci.yml) · [Workflow fuzz](.github/workflows/fuzz.yml)
 

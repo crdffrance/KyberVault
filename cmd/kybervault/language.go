@@ -102,6 +102,7 @@ func (d *desktop) changeLanguage(value uiLanguage) {
 			d.chrome.showSelectionError(d.errorText(err))
 		}
 	}
+	d.encrypt.restoreRandomName(previousEncrypt)
 	if previousRestore.archive != "" {
 		d.restore.useArchive(previousRestore.archive, previousRestore.mode)
 		d.restore.output.directory = previousRestore.output.directory

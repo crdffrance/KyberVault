@@ -70,6 +70,10 @@ func main() {
 	a.SetIcon(brandLogo)
 	w := a.NewWindow("CRDF KyberVault")
 	d := newDesktop(w, prefs)
+	if runtime.GOOS == "linux" {
+		// A session bus call can block while the notification daemon starts.
+		d.sendNotification = func(n *fyne.Notification) { go a.SendNotification(n) }
+	}
 	if !*smokeTest && checkUpdatesOnStartup(prefs) {
 		time.AfterFunc(5*time.Second, func() {
 			fyne.Do(func() {
@@ -98,28 +102,32 @@ func main() {
 }
 
 type desktop struct {
-	window        fyne.Window
-	preferences   fyne.Preferences
-	language      uiLanguage
-	encrypt       *encryptView
-	restore       *restoreView
-	chrome        *workspaceChrome
-	statusBox     *fyne.Container
-	status        *widget.Label
-	metrics       *widget.Label
-	progress      *widget.ProgressBar
-	working       *widget.ProgressBarInfinite
-	cancel        *widget.Button
-	reveal        *widget.Button
-	job           *operation
-	operationDone chan struct{}
-	progressRate  progressTracker
-	closeAfterJob bool
-	updating      bool
+	clipboardGuard    secretClipboard
+	progressAnimation *fyne.Animation
+	sendNotification  func(*fyne.Notification)
+	window            fyne.Window
+	preferences       fyne.Preferences
+	language          uiLanguage
+	encrypt           *encryptView
+	restore           *restoreView
+	chrome            *workspaceChrome
+	statusBox         *fyne.Container
+	status            *widget.Label
+	metrics           *widget.Label
+	progress          *widget.ProgressBar
+	working           *widget.ProgressBarInfinite
+	cancel            *widget.Button
+	reveal            *widget.Button
+	job               *operation
+	operationDone     chan struct{}
+	progressRate      progressTracker
+	closeAfterJob     bool
+	updating          bool
 }
 
 type operation struct {
-	cancel context.CancelFunc
+	cancel        context.CancelFunc
+	nativePercent int
 }
 
 func newDesktop(w fyne.Window, prefs fyne.Preferences) *desktop {
@@ -128,12 +136,14 @@ func newDesktop(w fyne.Window, prefs fyne.Preferences) *desktop {
 		language = prefs.String(languagePreference)
 	}
 	d := &desktop{
-		window:      w,
-		preferences: prefs,
-		language:    preferredLanguage(language, currentHostLanguage()),
+		sendNotification: fyne.CurrentApp().SendNotification,
+		window:           w,
+		preferences:      prefs,
+		language:         preferredLanguage(language, currentHostLanguage()),
 	}
 	d.buildWorkspace()
 	w.SetOnDropped(d.onDrop)
+	w.SetOnClosed(d.clipboardGuard.clear)
 	w.SetCloseIntercept(func() {
 		if d.job == nil {
 			w.Close()
@@ -181,10 +191,14 @@ func (d *desktop) mainMenu() *fyne.MainMenu {
 		KeyName:  fyne.KeyO,
 		Modifier: fyne.KeyModifierShortcutDefault,
 	}
+	folderPicker := fyne.NewMenuItem(d.t("Ajouter un dossier…", "Add a folder…"), d.chooseFolder)
+	folderPicker.Shortcut = &fynedesktop.CustomShortcut{
+		KeyName: fyne.KeyO, Modifier: fyne.KeyModifierShortcutDefault | fyne.KeyModifierShift,
+	}
 	file := fyne.NewMenu(
 		d.t("Fichier", "File"),
 		filePicker,
-		fyne.NewMenuItem(d.t("Ajouter un dossier…", "Add a folder…"), d.chooseFolder),
+		folderPicker,
 		fyne.NewMenuItem(d.t("Signer un coffre…", "Sign a vault…"), d.chooseVaultToSign),
 	)
 	keys := fyne.NewMenu(d.t("Clés", "Keys"),
@@ -192,8 +206,9 @@ func (d *desktop) mainMenu() *fyne.MainMenu {
 		fyne.NewMenuItem(d.t("Créer une clé de signature…", "Create a signing key…"), d.showSigningKeyDialog))
 	updates := fyne.NewMenu(d.t("Mises à jour", "Updates"),
 		fyne.NewMenuItem(d.t("Vérifier les mises à jour…", "Check for updates…"), func() { d.checkUpdates(true) }))
-	settings := fyne.NewMenu(d.t("Réglages", "Settings"),
-		fyne.NewMenuItem(d.t("Préférences…", "Preferences…"), d.showSettingsDialog))
+	preferences := fyne.NewMenuItem(d.t("Préférences…", "Preferences…"), d.showSettingsDialog)
+	preferences.Shortcut = &fynedesktop.CustomShortcut{KeyName: fyne.KeyComma, Modifier: fyne.KeyModifierShortcutDefault}
+	settings := fyne.NewMenu(d.t("Réglages", "Settings"), preferences)
 	help := fyne.NewMenu(d.t("Aide", "Help"),
 		fyne.NewMenuItem(d.t("À propos de KyberVault…", "About KyberVault…"), d.showAbout))
 	return fyne.NewMainMenu(file, keys, updates, settings, d.languageMenu(), help)
@@ -205,13 +220,13 @@ func (d *desktop) showAbout() {
 }
 
 func (d *desktop) chooseFile() {
-	if d.job == nil {
+	if d.job == nil && !d.updating && d.window.Canvas().Overlays().Top() == nil {
 		d.pickFile(d.t("Choisir un fichier ou un coffre", "Choose a file or archive"), func(path string) { d.acceptSelection([]string{path}) })
 	}
 }
 
 func (d *desktop) chooseFolder() {
-	if d.job == nil {
+	if d.job == nil && !d.updating && d.window.Canvas().Overlays().Top() == nil {
 		d.pickFolder(d.t("Ajouter un dossier", "Add a folder"), func(path string) { d.acceptSelection([]string{path}) })
 	}
 }
@@ -283,10 +298,11 @@ func (d *desktop) updateView() {
 }
 
 func (d *desktop) showError(err error) {
-	dialog.ShowCustom(d.t("Opération impossible", "Operation failed"), d.t("Fermer", "Close"), wrappingLabel(d.errorText(err)), d.window)
+	d.showFailure(err, diagnosticFor(otherJob, vault.Progress{}, err))
 }
 
 func (d *desktop) start(
+	kind jobKind,
 	message string,
 	run func(context.Context, func(vault.Progress)) error,
 	onSuccess func(),
@@ -297,7 +313,7 @@ func (d *desktop) start(
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	job := &operation{cancel: cancel}
+	job := &operation{cancel: cancel, nativePercent: -1}
 	d.job = job
 	d.operationDone = make(chan struct{})
 	done := d.operationDone
@@ -317,6 +333,7 @@ func (d *desktop) start(
 	d.updateView()
 
 	go func() {
+		started := time.Now()
 		ticker := time.NewTicker(time.Second)
 		defer ticker.Stop()
 		go func() {
@@ -335,7 +352,9 @@ func (d *desktop) start(
 		}()
 		var lastPhase string
 		var lastUpdate time.Time
+		var lastProgress vault.Progress
 		err := run(ctx, func(update vault.Progress) {
+			lastProgress = update
 			now := time.Now()
 			if update.Phase == lastPhase && now.Sub(lastUpdate) < 90*time.Millisecond {
 				return
@@ -347,9 +366,12 @@ func (d *desktop) start(
 				}
 			})
 		})
+		elapsed := time.Since(started)
 		fyne.Do(func() {
 			defer close(done)
 			cancel()
+			d.stopProgressAnimation()
+			d.setNativePercent(-1)
 			d.job = nil
 			d.working.Stop()
 			d.working.Hide()
@@ -365,6 +387,10 @@ func (d *desktop) start(
 			}
 			if err == nil {
 				d.status.SetText(successMessage)
+				if kind.isVault() {
+					d.metrics.SetText(d.completionSummary(kind, lastProgress, elapsed))
+					d.metrics.Show()
+				}
 				if folder != "" {
 					d.reveal.OnTapped = func() { d.openFolder(folder) }
 					d.reveal.Show()
@@ -376,8 +402,9 @@ func (d *desktop) start(
 				d.status.SetText(d.t("Opération annulée. Vous pouvez reprendre avec la même sélection.", "Operation canceled. You can try again with the same selection."))
 			} else {
 				d.status.SetText(d.t("Échec de l’opération. Vous pouvez corriger les paramètres puis réessayer.", "Operation failed. Check your settings and try again."))
-				d.showError(err)
+				d.showFailure(err, diagnosticFor(kind, lastProgress, err))
 			}
+			d.notifyCompletion(kind, err)
 			d.encrypt.refresh()
 			d.restore.refresh()
 			d.updateView()
@@ -395,6 +422,8 @@ func (d *desktop) cancelOperation() {
 }
 
 func (d *desktop) displayProgress(update vault.Progress) {
+	previousPhase := d.progressRate.phase
+	d.stopProgressAnimation()
 	d.refreshMetrics(update, time.Now())
 	switch update.Phase {
 	case "prepare":
@@ -409,9 +438,12 @@ func (d *desktop) displayProgress(update vault.Progress) {
 	if update.Total > 0 && dataPhase(update.Phase) {
 		d.working.Stop()
 		d.working.Hide()
-		d.progress.SetValue(min(1, max(0, float64(update.Processed)/float64(update.Total))))
+		ratio := min(1, max(0, float64(update.Processed)/float64(update.Total)))
+		d.setNativePercent(progressPercent(update))
+		d.advanceProgress(ratio, previousPhase == update.Phase)
 		d.progress.Show()
 	} else {
+		d.setNativePercent(-1)
 		d.progress.Hide()
 		d.working.Show()
 		d.working.Start()
@@ -467,7 +499,15 @@ func (t vaultTheme) Color(name fyne.ThemeColorName, variant fyne.ThemeVariant) c
 		if light {
 			return color.White
 		}
+		if name == theme.ColorNameInputBackground {
+			return color.NRGBA{R: 29, G: 44, B: 66, A: 255}
+		}
 		return color.NRGBA{R: 20, G: 31, B: 49, A: 255}
+	case theme.ColorNameSeparator, theme.ColorNameInputBorder:
+		if !light {
+			return color.NRGBA{R: 66, G: 85, B: 111, A: 255}
+		}
+		return color.NRGBA{R: 207, G: 218, B: 233, A: 255}
 	case theme.ColorNameForeground:
 		if light {
 			return color.NRGBA{R: 19, G: 32, B: 51, A: 255}

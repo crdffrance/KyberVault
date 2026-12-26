@@ -35,7 +35,7 @@ func TestOperationCleanupRunsOnFailureAndCancellation(t *testing.T) {
 				}
 				return errors.New("test failure")
 			}
-			d.start("working", run, nil, "", "", nil)
+			d.start(encryptJob, "working", run, nil, "", "", nil)
 			if canceled {
 				d.cancelOperation()
 			}

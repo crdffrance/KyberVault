@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"filippo.io/age"
 	"fyne.io/fyne/v2"
@@ -25,7 +26,7 @@ func TestDocumentationScreenshots(t *testing.T) {
 		t.Skip("set KYBERVAULT_SCREENSHOT_DIR to render the documentation screenshots")
 	}
 	previousVersion := Version
-	Version = "v0.1.2"
+	Version = "v0.1.4"
 	t.Cleanup(func() { Version = previousVersion })
 	if err := os.MkdirAll(output, 0o700); err != nil {
 		t.Fatal(err)
@@ -67,10 +68,10 @@ func TestDocumentationScreenshots(t *testing.T) {
 		}
 
 		app := test.NewApp()
-		app.Settings().SetTheme(vaultTheme{Theme: theme.DarkTheme()})
+		app.Settings().SetTheme(vaultTheme{Theme: theme.DefaultTheme(), appearance: appearanceLight})
 		app.Preferences().SetString(languagePreference, string(language))
 		window := app.NewWindow("CRDF KyberVault")
-		window.Resize(fyne.NewSize(900, 800))
+		window.Resize(fyne.NewSize(900, 725))
 		d := newDesktop(window, app.Preferences())
 		window.Show()
 		captureDocumentationScreenshot(t, window, output, "home-"+string(language)+".png")
@@ -92,13 +93,19 @@ func TestDocumentationScreenshots(t *testing.T) {
 		d.encrypt.split.SetSelected("1 GiB")
 		d.encrypt.recovery.SetChecked(true)
 		d.encrypt.archiveOptions.Open(0)
-		window.Resize(fyne.NewSize(900, 990))
+		window.Resize(fyne.NewSize(960, 930))
 		if path, err := d.encrypt.output.finalPath(); err != nil || filepath.Base(path) != vaultName+".ascon.kvparts" {
 			t.Fatalf("Ultra Parano vault name = %q, %v", path, err)
 		}
+		d.encrypt.randomName.SetChecked(true)
+		randomPath, err := d.encrypt.output.finalPath()
+		if err != nil || randomPath == "" || d.encrypt.output.name.Text == "Project" || d.encrypt.output.name.Text == "Projet" {
+			t.Fatal("random name did not replace the project name")
+		}
 		captureDocumentationScreenshot(t, window, output, "encrypt-ultra-"+string(language)+".png")
-		window.Resize(fyne.NewSize(900, 800))
+		window.Resize(fyne.NewSize(900, 725))
 
+		d.encrypt.randomName.SetChecked(false)
 		d.clearSelection()
 		d.onDrop(fyne.Position{}, []fyne.URI{storage.NewFileURI(file)})
 		d.encrypt.setProtectionMode(vault.ModePassphrase)
@@ -127,6 +134,30 @@ func TestDocumentationScreenshots(t *testing.T) {
 		d.restore.output.location.SetText(d.restore.output.directory)
 		d.restore.refresh()
 		captureDocumentationScreenshot(t, window, output, "decrypt-"+string(language)+".png")
+		// Render the same allowlisted report shown after a failed restore.
+		d.showDiagnostic(diagnosticFor(restoreJob, vault.Progress{Phase: "process", Total: 100, Processed: 64}, vault.ErrInsufficientSpace))
+		captureDocumentationScreenshot(t, window, output, "diagnostic-"+string(language)+".png")
+		app.Quit()
+
+		// Sample transfer figures let us show a large job without a multi-GiB fixture.
+		app = test.NewApp()
+		app.Settings().SetTheme(vaultTheme{Theme: theme.DefaultTheme(), appearance: appearanceDark})
+		app.Preferences().SetString(languagePreference, string(language))
+		window = app.NewWindow("CRDF KyberVault")
+		window.Resize(fyne.NewSize(930, 735))
+		d = newDesktop(window, app.Preferences())
+		window.Show()
+		d.acceptSelection([]string{folder})
+		d.encrypt.setProtectionMode(vault.ModePassphrase)
+		d.encrypt.compression.SetChecked(true)
+		d.encrypt.setOutputPath(filepath.Join(vaultDirectory, folderName+".tar.age"))
+		d.start(encryptJob, "", func(_ context.Context, emit func(vault.Progress)) error {
+			emit(vault.Progress{Phase: "verify", InputBytes: 2 << 30, OutputBytes: 1536 << 20})
+			return nil
+		}, nil, d.t("Coffre créé. Vos sources sont toujours à leur emplacement.", "Vault created. The source files are still in place."), vaultDirectory, nil)
+		<-d.operationDone
+		d.metrics.SetText(d.completionSummary(encryptJob, vault.Progress{InputBytes: 2 << 30, OutputBytes: 1536 << 20}, 16*time.Second))
+		captureDocumentationScreenshot(t, window, output, "completion-"+string(language)+".png")
 		app.Quit()
 	}
 }

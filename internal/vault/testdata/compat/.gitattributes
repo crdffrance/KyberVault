@@ -1,0 +1,2 @@
+# Keep the exact historical vault bytes on Windows checkouts as well.
+* -text

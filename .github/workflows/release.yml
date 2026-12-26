@@ -27,7 +27,7 @@ jobs:
       commit: ${{ steps.tag.outputs.commit }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -104,7 +104,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Harden Runner
-        uses: step-security/harden-runner@a0aec960f8e7f7f2a0335a089fb53d28a4bedeab # v2.24.0
+        uses: step-security/harden-runner@2729a7c62761011636927c1fdd6ae297c79cf96c # v2.24.1
         with:
           egress-policy: audit
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -113,7 +113,7 @@ jobs:
           ref: ${{ needs.validate.outputs.commit }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
-          go-version: '1.27.4'
+          go-version: '1.27.5'
           cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -206,7 +206,28 @@ jobs:
 
           Cette version stable peut être installée depuis les canaux Alpha ou Bêta lorsqu'elle est plus récente que la version installée. L'installation automatique exige toujours votre accord et un manifeste de mise à jour signé valide. Conservez vos fichiers originaux jusqu'à avoir testé une restauration d'essai.
           EOF
-              if [[ $TAG == v0.1.3 ]]; then
+              if [[ $TAG == v0.1.4 ]]; then
+                cat >> "$RUNNER_TEMP/release-notes.md" <<EOF
+
+          ### What’s new in v0.1.4
+
+          - Optional random vault names and 30-second cleanup for unchanged passphrase copies. Clipboard history may retain copies.
+          - Free-space checks during encryption and restoration, local diagnostic preview and JSON export.
+          - Configurable desktop notifications, Windows taskbar and macOS Dock progress, keyboard shortcuts and completion summaries.
+          - Updated dependencies and automated restores of 14 sample vaults from earlier alpha, beta and stable releases. The vault format is unchanged.
+
+          [Guide and screenshots]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/README.md)
+
+          ### Nouveautés de la v0.1.4
+
+          - Nom de coffre aléatoire en option et nettoyage des phrases copiées après 30 secondes si le texte reste inchangé. L’historique peut conserver des copies.
+          - Contrôles de l’espace libre au chiffrement et à la restauration, aperçu du diagnostic local et export JSON.
+          - Notifications configurables, progression dans la barre des tâches Windows et le Dock macOS, raccourcis et bilan de fin d’opération.
+          - Dépendances actualisées et restauration automatisée de 14 coffres d’essai issus des versions alpha, bêta et stables. Le format reste inchangé.
+
+          [Guide et captures]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/README.fr.md)
+          EOF
+              elif [[ $TAG == v0.1.3 ]]; then
                 cat >> "$RUNNER_TEMP/release-notes.md" <<EOF
 
           This security update checks the exact package used by the installer, keeps the previous installation if rollback fails, strengthens private staging and wipes archive copy buffers in all encryption modes. [Security review]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/blob/$TAG/docs/SECURITY_REVIEW_V0.1.3.md)

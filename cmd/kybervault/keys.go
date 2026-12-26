@@ -44,7 +44,7 @@ func (d *desktop) showKeyFileDialog() {
 			return
 		}
 		popup.Hide()
-		d.start(
+		d.start(keyfileJob,
 			d.t("Création du fichier-clé…", "Creating keyfile…"),
 			func(ctx context.Context, _ func(vault.Progress)) error {
 				if err := ctx.Err(); err != nil {
@@ -103,13 +103,13 @@ func (d *desktop) showKeyDialogWithPurpose(recovery bool) {
 		phrase.SetText(generated)
 		confirm.SetText(generated)
 	})
-	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() { d.copy(phrase.Text) })
+	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() { d.copySecret(phrase.Text) })
 	box := container.NewVBox(
 		wrappingLabel(d.t("La sauvegarde contient votre clé privée. Protégez-la avec une phrase distincte de celles de vos coffres.", "The backup contains your private key. Protect it with a different passphrase from the ones you use for vaults.")),
 		field(d.t("Phrase de la sauvegarde", "Backup passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
 		field(d.t("Confirmer la phrase", "Confirm passphrase"), confirm),
 		container.NewHBox(generate, saved),
-		wrappingLabel(d.t("La phrase copiée peut rester dans l’historique du presse-papiers.", "A copied passphrase may remain in your clipboard history.")),
+		wrappingLabel(d.clipboardNotice()),
 		output.content,
 		container.NewHBox(submit),
 	)
@@ -136,7 +136,7 @@ func (d *desktop) showKeyDialogWithPurpose(recovery bool) {
 
 func (d *desktop) createIdentity(path, passphrase string, recovery bool) {
 	var publicKey string
-	d.start(
+	d.start(identityJob,
 		d.t("Création de la clé post-quantique…", "Creating the post-quantum key…"),
 		func(ctx context.Context, _ func(vault.Progress)) error {
 			var err error

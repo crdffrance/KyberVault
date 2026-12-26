@@ -40,14 +40,14 @@ func (d *desktop) showSigningKeyDialog() {
 		phrase.SetText(value)
 		confirm.SetText(value)
 	})
-	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() { d.copy(phrase.Text) })
+	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() { d.copySecret(phrase.Text) })
 	box := container.NewVBox(
 		wrappingLabel(d.t("Cette clé signe les coffres partagés. Conservez sa sauvegarde privée et sa phrase séparément.",
 			"This key signs shared vaults. Keep its private backup and passphrase separately.")),
 		field(d.t("Phrase de la sauvegarde", "Backup passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
 		field(d.t("Confirmer la phrase", "Confirm passphrase"), confirm),
 		container.NewHBox(generate, saved),
-		wrappingLabel(d.t("Une phrase copiée peut rester dans l’historique du presse-papiers.", "A copied passphrase may remain in clipboard history.")),
+		wrappingLabel(d.clipboardNotice()),
 		output.content,
 		container.NewHBox(create),
 	)
@@ -62,7 +62,7 @@ func (d *desktop) showSigningKeyDialog() {
 		secret := phrase.Text
 		popup.Hide()
 		var public string
-		d.start(d.t("Création de la clé de signature…", "Creating the signing key…"),
+		d.start(signingKeyJob, d.t("Création de la clé de signature…", "Creating the signing key…"),
 			func(ctx context.Context, _ func(vault.Progress)) error {
 				var err error
 				public, err = vault.GenerateSigningKey(ctx, path, secret)
@@ -152,7 +152,7 @@ func (d *desktop) showSignArchiveDialog(archive, keyFile string) {
 	sign.OnTapped = func() {
 		secret := phrase.Text
 		popup.Hide()
-		d.start(d.t("Signature du coffre…", "Signing the vault…"),
+		d.start(signJob, d.t("Signature du coffre…", "Signing the vault…"),
 			func(ctx context.Context, _ func(vault.Progress)) error {
 				return vault.SignArchive(ctx, archive, keyFile, secret)
 			},

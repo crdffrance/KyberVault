@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -47,6 +48,8 @@ type encryptView struct {
 	recoveryFingerprint string
 	recoveryState       *widget.Label
 	chooseRecovery      *widget.Button
+	randomName          *widget.Check
+	ordinaryName        string
 	padding             *widget.Check
 	compression         *widget.Check
 	split               *widget.Select
@@ -86,6 +89,15 @@ func newEncryptView(d *desktop) *encryptView {
 	e.chooseKey = widget.NewButton(d.t("Choisir une clé", "Choose a key"), e.showRecipientDialog)
 	e.recoveryState = wrappingLabel("")
 	e.chooseRecovery = widget.NewButton(d.t("Ajouter une clé de secours", "Add a recovery key"), e.showRecoveryDialog)
+	e.randomName = widget.NewCheck(d.t("Nom de coffre aléatoire", "Random vault name"), func(enabled bool) {
+		if enabled {
+			e.ordinaryName = e.output.name.Text
+			e.output.name.SetText(rand.Text())
+		} else {
+			e.output.name.SetText(e.ordinaryName)
+			e.ordinaryName = ""
+		}
+	})
 	e.padding = widget.NewCheck(d.t("Arrondir la taille du coffre", "Round vault size"), func(bool) { e.refresh() })
 	e.compression = widget.NewCheck(d.t("Compresser avant chiffrement", "Compress before encryption"), func(bool) { e.refresh() })
 	e.split = widget.NewSelect([]string{d.t("Un seul fichier", "One file"), "1 GiB", "4 GiB"}, func(string) { e.refresh() })
@@ -97,7 +109,7 @@ func newEncryptView(d *desktop) *encryptView {
 		e.refresh()
 	})
 	e.archiveOptions = widget.NewAccordion(widget.NewAccordionItem(d.t("Options d’archive", "Archive options"), container.NewVBox(
-		e.padding, e.compression,
+		e.randomName, e.padding, e.compression,
 		container.NewBorder(nil, nil, widget.NewLabel(d.t("Parties", "Parts")), nil, e.split),
 		e.recovery,
 	)))
@@ -238,6 +250,10 @@ func (e *encryptView) clearSources() {
 	e.directories = nil
 	e.paranoPhrase = ""
 	e.outputCustomized = false
+	if e.randomName.Checked {
+		// Keep the option for the next selection, without reusing a vault name.
+		e.output.name.SetText(rand.Text())
+	}
 	e.refreshSources()
 	e.refresh()
 }
@@ -257,7 +273,11 @@ func (e *encryptView) refreshSources() {
 		if _, err := validOutputName(name, ""); err != nil {
 			name = d.t("Coffre", "Vault")
 		}
-		e.output.name.SetText(name)
+		if e.randomName.Checked {
+			e.ordinaryName = name
+		} else {
+			e.output.name.SetText(name)
+		}
 		e.output.directory = ""
 		e.output.location.SetText(d.t("Aucun dossier choisi", "No folder selected"))
 		if len(e.sources) != 0 {
@@ -493,11 +513,27 @@ func (e *encryptView) showDestinationDialog() {
 }
 
 func (e *encryptView) setOutputPath(path string) {
+	name := strings.TrimSuffix(filepath.Base(path), e.output.suffix.Text)
+	if e.randomName.Checked && name != e.output.name.Text {
+		// Changing just the folder keeps the random name, typing a name overrides it.
+		e.randomName.SetChecked(false)
+	}
 	e.outputCustomized = true
 	e.output.directory = filepath.Dir(path)
 	e.output.location.SetText(e.output.directory)
-	e.output.name.SetText(strings.TrimSuffix(filepath.Base(path), e.output.suffix.Text))
+	e.output.name.SetText(name)
 	e.refresh()
+}
+
+func (e *encryptView) restoreRandomName(previous *encryptView) {
+	if !previous.randomName.Checked {
+		return
+	}
+	e.randomName.SetChecked(true)
+	e.output.name.SetText(previous.output.name.Text)
+	if previous.outputCustomized {
+		e.ordinaryName = previous.ordinaryName
+	}
 }
 
 func (e *encryptView) splitSize() int64 {
@@ -525,7 +561,7 @@ func (e *encryptView) refresh() {
 	} else {
 		e.keyFileState.SetText(filepath.Base(e.keyFile))
 	}
-	setEnabled(!busy, e.padding, e.compression, e.split, e.recovery)
+	setEnabled(!busy, e.randomName, e.padding, e.compression, e.split, e.recovery)
 	if e.splitSize() == 0 && e.recovery.Checked {
 		e.recovery.SetChecked(false)
 	}
@@ -619,11 +655,10 @@ func (e *encryptView) confirmPassphrase(req vault.EncryptRequest) {
 	saved := widget.NewCheck(d.t("J’ai sauvegardé cette phrase", "I have saved this passphrase"), nil)
 	start := widget.NewButton(d.t("Chiffrer", "Encrypt"), nil)
 	start.Importance = widget.HighImportance
-	copyNotice := wrappingLabel(d.t("La phrase copiée peut rester dans l’historique du presse-papiers.",
-		"The copied passphrase may remain in clipboard history."))
+	copyNotice := wrappingLabel(d.clipboardNotice())
 	copyNotice.Hide()
 	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() {
-		d.copy(phrase.Text)
+		d.copySecret(phrase.Text)
 		copyNotice.Show()
 	})
 	wordCount := widget.NewSelect([]string{"8", "10", "12", "16", "24"}, nil)
@@ -704,7 +739,7 @@ func (e *encryptView) confirmParano(req vault.EncryptRequest) {
 	phrase := widget.NewPasswordEntry()
 	phrase.SetText(secret)
 	phrase.OnChanged = func(string) { phrase.SetText(secret) }
-	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() { d.copy(secret) })
+	copyPhrase := widget.NewButton(d.t("Copier", "Copy"), func() { d.copySecret(secret) })
 	start := widget.NewButton(d.t("Chiffrer", "Encrypt"), nil)
 	start.Importance = widget.HighImportance
 	start.Disable()
@@ -714,8 +749,7 @@ func (e *encryptView) confirmParano(req vault.EncryptRequest) {
 		wrappingLabel(d.t("Pour restaurer ce coffre, vous devrez présenter cette phrase et la clé privée du destinataire.",
 			"Opening this vault requires the passphrase and the recipient’s private key.")),
 		field(d.t("Phrase générée pour ce coffre", "Generated passphrase"), container.NewBorder(nil, nil, nil, copyPhrase, phrase)),
-		wrappingLabel(d.t("La phrase copiée peut rester dans l’historique du presse-papiers.",
-			"The copied passphrase may remain in clipboard history.")),
+		wrappingLabel(d.clipboardNotice()),
 		saved,
 		container.NewHBox(start),
 	)
@@ -738,7 +772,7 @@ func (e *encryptView) confirmParano(req vault.EncryptRequest) {
 
 func (e *encryptView) run(req vault.EncryptRequest) {
 	d := e.desktop
-	d.start(
+	d.start(encryptJob,
 		d.t("Préparation du coffre…", "Preparing the vault…"),
 		func(ctx context.Context, progress func(vault.Progress)) error {
 			return vault.Encrypt(ctx, req, progress)
