@@ -32,7 +32,7 @@ Chaque pull request, push sur `main` et build de release numérotée exécute la
 
 D’autres tests couvrent la sélection des modes dans l’interface et la reconnaissance des coffres, les échecs de signature détachée, les entrées TAR dangereuses, les étiquettes d’authentification finales altérées, les profils OpenPGP, les signatures de mise à jour et les calculs de progression. Ces régressions vérifient les cas spécifiés ; elles ne prouvent pas que toute entrée ou condition système possible est sûre.
 
-Le test de fichier creux vérifie les calculs de taille sur 64 bits sans lire 5 Gio. Il ne reproduit ni une restauration réelle de 400 Gio, ni les quotas de disque ou le manque d’espace ; le diagnostic de l’échec signalé attend le message exact et l’espace disponible.
+La CI Linux exécute aussi `TestLargeVaultRoundTrip`. Elle chiffre puis restaure réellement 5 Gio et 137 octets en Ultra Parano avec compression et arrondi de taille, puis compare les empreintes SHA-256 des fichiers. Pour reproduire cet essai sur un volume disposant d’au moins 6 Gio libres sous Linux ou macOS, lancez `KYBERVAULT_LARGE_TEST=1 go test -count=1 -run '^TestLargeVaultRoundTrip$' ./internal/vault`. Les contrôles à 400 Gio portent sur les calculs. L’incident signalé à cette taille reste à reproduire avec le message exact et l’espace disponible.
 
 `TestReleaseListPaginatesBeyondFormerTotalSizeLimit` fournit une liste de releases semblable à celle de GitHub, plus grande que l’ancienne limite totale de 128 Kio. Il vérifie que le vérificateur lit la page suivante au lieu d’échouer avant le contrôle du manifeste. D’autres tests vérifient les manifestes signés, l’ordre des canaux de publication et la détection des paquets de mise à jour modifiés.
 

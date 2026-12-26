@@ -32,8 +32,16 @@ func TestCompletionSummaryAndNotification(t *testing.T) {
 		t.Fatal("job did not finish")
 	}
 	if !d.metrics.Visible() || !strings.Contains(d.metrics.Text, "Vault 1.0 MiB") || !strings.Contains(d.metrics.Text, "75.0 %") ||
-		!strings.Contains(d.metrics.Text, "/s average") || d.progress.Visible() || d.job != nil {
+		d.progress.Visible() || d.job != nil {
 		t.Fatalf("unexpected summary state: %q", d.metrics.Text)
+	}
+	// The simulated operation can finish in one clock tick on Windows.
+	// Use a known elapsed time for rates and exercise both timing cases.
+	if summary := d.completionSummary(encryptJob, end, 2*time.Second); !strings.Contains(summary, "2.0 MiB/s average") {
+		t.Fatalf("wrong average: %s", summary)
+	}
+	if summary := d.completionSummary(encryptJob, end, 0); strings.Contains(summary, "/s") {
+		t.Fatalf("zero time must omit throughput: %s", summary)
 	}
 	d.notifyCompletion(restoreJob, errors.New("secret.pdf and private contents"))
 	d.notifyCompletion(signJob, nil)

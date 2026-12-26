@@ -89,6 +89,13 @@ jobs:
           go vet -mod=readonly -trimpath ./...
           go test -mod=readonly -trimpath -count=1 ./...
 
+      - name: Restore and compare a compressed 5 GiB vault
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          KYBERVAULT_LARGE_TEST: '1'
+        run: go test -mod=readonly -trimpath -count=1 -run '^TestLargeVaultRoundTrip$' ./internal/vault
+
       - name: Render documentation screenshots
         if: runner.os == 'Linux' && github.event_name == 'pull_request'
         shell: bash

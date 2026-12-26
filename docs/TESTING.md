@@ -32,7 +32,7 @@ Every pull request, push to `main`, and numbered release build runs the Go test 
 
 Other tests cover the GUI's mode selection and archive recognition, detached-signature failures, unsafe TAR entries, damaged final authentication tags, OpenPGP profile validation, update signatures, and progress calculations. These are regression checks for the specified cases; they cannot establish that every possible input or operating-system condition is safe.
 
-The sparse-file test checks 64-bit size accounting without reading 5 GiB. It does not simulate a full 400 GiB restore, filesystem quotas, or disk exhaustion; reproducing the reported large-vault failure still requires the exact error and available-space information.
+Linux CI also runs `TestLargeVaultRoundTrip`. It encrypts and restores 5 GiB plus 137 bytes in Ultra Parano with compression and size padding, then compares the SHA-256 digests of the full files. To reproduce it on Linux or macOS with at least 6 GiB free, run `KYBERVAULT_LARGE_TEST=1 go test -count=1 -run '^TestLargeVaultRoundTrip$' ./internal/vault`. The 400 GiB checks cover arithmetic. Reproducing the reported 400 GiB failure still requires the exact error and available space.
 
 `TestReleaseListPaginatesBeyondFormerTotalSizeLimit` serves a GitHub-style release list larger than the former 128 KiB total limit. It checks that the updater reads the later page instead of failing before manifest verification. Separate tests check signed manifests, release-channel ordering, and changed update packages.
 
