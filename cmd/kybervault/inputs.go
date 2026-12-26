@@ -214,5 +214,6 @@ func validOutputName(input, suffix string) (string, error) {
 }
 
 func (d *desktop) copy(value string) {
+	d.clipboardGuard.cancel()
 	fyne.CurrentApp().Clipboard().SetContent(value)
 }

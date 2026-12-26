@@ -12,6 +12,11 @@ type Progress struct {
 	Phase     string
 	Processed int64
 	Total     int64
+
+	// Logical input and output sizes for the completion summary. Only use
+	// after success. Input excludes a second pass for recovery generation.
+	InputBytes  int64
+	OutputBytes int64
 }
 
 type meter struct {
@@ -32,6 +37,7 @@ func (m *meter) start(total int64) {
 	m.progress.Phase = "process"
 	m.progress.Processed = 0
 	m.progress.Total = total
+	m.progress.InputBytes = total
 	m.emit()
 }
 

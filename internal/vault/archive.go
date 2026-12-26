@@ -79,18 +79,23 @@ func walkSource(ctx context.Context, source source, visit func(*os.Root, string,
 	})
 }
 
-func sourceSize(ctx context.Context, sources []source) (int64, error) {
-	var total int64
-	err := walkSources(ctx, sources, func(_ *os.Root, _, _ string, info fs.FileInfo) error {
+func sourceSize(ctx context.Context, sources []source) (total, minimumTar int64, err error) {
+	// Reuse the progress scan. Every entry needs at least one header and
+	// regular files occupy whole TAR blocks. PAX records can add more.
+	minimumTar = 1024 // Two end markers.
+	err = walkSources(ctx, sources, func(_ *os.Root, _, _ string, info fs.FileInfo) error {
+		var size int64
 		if info.Mode().IsRegular() {
-			if info.Size() > math.MaxInt64-total {
-				return l10n.NewError("le lot est trop volumineux", "the selection is too large")
-			}
-			total += info.Size()
+			size = info.Size()
 		}
+		if size < 0 || size > math.MaxInt64-minimumTar-512-511 {
+			return l10n.NewError("le lot est trop volumineux", "the selection is too large")
+		}
+		total += size
+		minimumTar += 512 + (size+511)/512*512
 		return nil
 	})
-	return total, err
+	return total, minimumTar, err
 }
 
 func writeTar(ctx context.Context, writer io.Writer, sources []source, progress *meter) error {
@@ -142,32 +147,36 @@ func writeTarFile(archive *tar.Writer, root *os.Root, relative, name string, inf
 	return nil
 }
 
-func unpackTar(ctx context.Context, input io.Reader, destination *os.Root) error {
+func unpackTar(ctx context.Context, input io.Reader, destination *os.Root, space spaceProbe) (int64, error) {
 	archive := tar.NewReader(input)
 	names := make(archiveNames)
+	var restored int64
 	buffer, release := memoryguard.Buffer(32 * 1024)
 	defer release()
 	for {
 		if err := ctx.Err(); err != nil {
-			return err
+			return 0, err
 		}
 		header, err := archive.Next()
 		if err == io.EOF {
 			if len(names) == 0 {
-				return l10n.NewError("ce coffre ne contient aucun fichier ni dossier", "this vault contains no files or folders")
+				return 0, l10n.NewError("ce coffre ne contient aucun fichier ni dossier", "this vault contains no files or folders")
 			}
-			return nil
+			return restored, nil
 		}
 		if err != nil {
-			return err
+			return 0, err
 		}
-		if err := unpackEntry(archive, header, names, destination, buffer); err != nil {
-			return err
+		if err := unpackEntry(archive, header, names, destination, buffer, space); err != nil {
+			return 0, err
+		}
+		if header.Typeflag == tar.TypeReg {
+			restored = addSpace(restored, header.Size)
 		}
 	}
 }
 
-func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, destination *os.Root, buffer []byte) error {
+func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, destination *os.Root, buffer []byte, space spaceProbe) error {
 	directory := header.Typeflag == tar.TypeDir
 	if !directory && header.Typeflag != tar.TypeReg {
 		return l10n.Errorf("type de fichier interdit dans le coffre : %q", "file type not allowed in the vault: %q", header.Name)
@@ -187,6 +196,11 @@ func unpackEntry(archive *tar.Reader, header *tar.Header, names archiveNames, de
 	relative := filepath.FromSlash(name)
 	if directory {
 		return destination.MkdirAll(relative, 0o700)
+	}
+	// The vault doesn't advertise an extracted size. Check each decoded
+	// entry just before writing it, including in compressed vaults.
+	if err := space.check(destination.Name(), header.Size); err != nil {
+		return err
 	}
 	if err := destination.MkdirAll(filepath.Dir(relative), 0o700); err != nil {
 		return err

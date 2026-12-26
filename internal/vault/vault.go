@@ -104,7 +104,11 @@ func inspect(reader *bufio.Reader) (Mode, error) {
 }
 
 // Encrypt writes a new archive on success. A pre-existing destination is never replaced.
-func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (err error) {
+func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) error {
+	return classifySpaceError(encrypt(ctx, req, progress, availableBytes))
+}
+
+func encrypt(ctx context.Context, req EncryptRequest, progress func(Progress), space spaceProbe) (err error) {
 	count := newMeter(ctx, progress)
 	sources, err := selectedSources(req.Sources)
 	if err != nil {
@@ -148,8 +152,11 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 	if err != nil {
 		return err
 	}
-	total, err := sourceSize(ctx, sources)
+	total, minimumTar, err := sourceSize(ctx, sources)
 	if err != nil {
+		return err
+	}
+	if err := space.check(parent, minimumVaultBytes(req, minimumTar)); err != nil {
 		return err
 	}
 	destination, err := newStage(parent, target)
@@ -159,7 +166,7 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 	defer destination.finish(&err)
 	count.start(total)
 	if req.SplitSize != 0 {
-		if err := splitArchive(ctx, destination, req, recipients, sources, count); err != nil {
+		if err := splitArchive(ctx, destination, req, recipients, sources, count, space); err != nil {
 			return err
 		}
 		count.verify()
@@ -169,8 +176,10 @@ func Encrypt(ctx context.Context, req EncryptRequest, progress func(Progress)) (
 	if err != nil {
 		return err
 	}
-	err = writeEncryption(req, recipients, ctx, file, sources, count)
+	written := &countingWriter{writer: file}
+	err = writeEncryption(req, recipients, ctx, written, sources, count)
 	if err == nil {
+		count.progress.OutputBytes = written.size
 		count.verify()
 		err = file.Sync()
 	}
@@ -252,7 +261,11 @@ func writeEncryption(req EncryptRequest, recipients []age.Recipient, ctx context
 
 // Decrypt restores a new directory only after both TAR and ciphertext reach a
 // verified end. The caller never gets a partially authenticated destination.
-func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (err error) {
+func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) error {
+	return classifySpaceError(decrypt(ctx, req, progress, availableBytes))
+}
+
+func decrypt(ctx context.Context, req DecryptRequest, progress func(Progress), space spaceProbe) (err error) {
 	count := newMeter(ctx, progress)
 	input, ciphertextSize, err := openVaultArchive(req.Archive, true)
 	if err != nil {
@@ -278,6 +291,10 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	}
 	parent, target, err := destinationPath(req.Destination)
 	if err != nil {
+		return err
+	}
+	// Compression and padding hide the total restored size until unpacking.
+	if err := space.check(parent, 1); err != nil {
 		return err
 	}
 	destination, err := newStage(parent, target)
@@ -316,9 +333,11 @@ func Decrypt(ctx context.Context, req DecryptRequest, progress func(Progress)) (
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(unpackTar(ctx, archiveReader, root), root.Close()); err != nil {
+	restored, unpackErr := unpackTar(ctx, archiveReader, root, space)
+	if err := errors.Join(unpackErr, root.Close()); err != nil {
 		return l10n.Errorf("restauration interrompue : %w", "restoration interrupted: %w", err)
 	}
+	count.progress.OutputBytes = restored
 	count.verify()
 	if err := finishPayload(); err != nil {
 		return l10n.Errorf("l’intégrité du coffre n’a pas pu être vérifiée : %w", "could not verify the vault’s integrity: %w", err)

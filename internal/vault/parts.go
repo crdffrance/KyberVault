@@ -43,11 +43,12 @@ type partsIndex struct {
 func partName(index int) string { return fmt.Sprintf("%06d.part", index+1) }
 
 type partsWriter struct {
-	root   *os.Root
-	index  partsIndex
-	active *os.File
-	hash   hash.Hash
-	size   int64
+	root          *os.Root
+	index         partsIndex
+	active        *os.File
+	hash          hash.Hash
+	size          int64
+	manifestBytes int64
 }
 
 func newPartsWriter(root *os.Root, partSize int64) (*partsWriter, error) {
@@ -131,6 +132,7 @@ func (w *partsWriter) Close() error {
 	if err != nil {
 		return err
 	}
+	w.manifestBytes = int64(len(content)) + 1
 	_, err = file.Write(append(content, '\n'))
 	if err == nil {
 		err = file.Sync()
@@ -300,7 +302,7 @@ func openSplitWithRecovery(raw *partsReader, size int64, verifyHash bool) (io.Re
 	return reader, size, nil
 }
 
-func splitArchive(ctx context.Context, destination *stage, req EncryptRequest, recipients []age.Recipient, sources []source, count *meter) error {
+func splitArchive(ctx context.Context, destination *stage, req EncryptRequest, recipients []age.Recipient, sources []source, count *meter, space spaceProbe) error {
 	root, err := destination.directory()
 	if err != nil {
 		return err
@@ -313,10 +315,15 @@ func splitArchive(ctx context.Context, destination *stage, req EncryptRequest, r
 	err = writeEncryption(req, recipients, ctx, writer, sources, count)
 	if err == nil {
 		err = writer.Close()
+		count.progress.OutputBytes = writer.index.Size + writer.manifestBytes
 	} else if writer.active != nil {
 		err = errors.Join(err, writer.active.Close())
 	}
 	if err == nil && req.Recovery {
+		// Once the split stream has closed the exact parity size is known.
+		if err := space.check(destination.parentPath, recoveryBytes(writer.index.Size)); err != nil {
+			return errors.Join(err, root.Close())
+		}
 		bundlePath := filepath.Join(destination.parentPath, destination.name, payloadName)
 		raw, size, openErr := openParts(bundlePath, true)
 		if openErr != nil {
@@ -325,7 +332,9 @@ func splitArchive(ctx context.Context, destination *stage, req EncryptRequest, r
 			parity, createErr := root.OpenFile(recoveryFileName, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 			if createErr == nil {
 				count.startRecovery(size)
-				createErr = writeRecovery(ctx, count.reader(raw), size, parity)
+				written := &countingWriter{writer: parity}
+				createErr = writeRecovery(ctx, count.reader(raw), size, written)
+				count.progress.OutputBytes += written.size
 				if createErr == nil {
 					createErr = parity.Sync()
 				}

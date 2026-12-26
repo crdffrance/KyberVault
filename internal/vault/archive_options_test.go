@@ -207,7 +207,7 @@ func TestSplitWithoutRecoveryAndSparseSize(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, err := sourceSize(t.Context(), sources); err != nil || got != 5<<30 {
+	if got, _, err := sourceSize(t.Context(), sources); err != nil || got != 5<<30 {
 		t.Fatalf("5 GiB source size = %d, %v", got, err)
 	}
 }

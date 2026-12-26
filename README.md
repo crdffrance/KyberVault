@@ -6,16 +6,16 @@ CRDF KyberVault encrypts files and folders locally. The initial targets are Wind
 
 ## Download
 
-The current stable release is [v0.1.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.3). It includes the [security review covering the desktop application, cryptography and release chain](docs/SECURITY_REVIEW_V0.1.3.md), stronger update verification, private staging and memory protection for all encryption modes. Choose the package for your system under **Assets**, keep the original files, and verify that you can restore a sample vault. Each successful push to `main` also publishes a development prerelease with tested Windows, macOS, and Linux builds, `SHA256SUMS`, a CycloneDX dependency SBOM, and GitHub provenance attestations.
+The stable release [v0.1.4](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.4) adds random vault names, disk space checks and local diagnostics. The vault format is unchanged. Choose your package under **Assets** and test a restore before deleting any originals. See the [v0.1.3 security review](docs/SECURITY_REVIEW_V0.1.3.md) and [compatibility tests](docs/TESTING.md). Each successful push to `main` also publishes a development prerelease with tested packages, SHA-256 checksums, a CycloneDX dependency inventory and GitHub provenance attestations.
 
-Alpha, Beta and Stable releases stay on numbered update channels; they do not automatically switch to `main` development builds. Alpha and beta installations can update to this stable release from their existing channels. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.3](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.3). The old alpha.5 updater cannot recognize beta or stable tags directly. Manual installation of v0.1.3 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
+Alpha, Beta and Stable releases stay on numbered update channels; they do not automatically switch to `main` development builds. Alpha and beta installations can update to this stable release from their existing channels. **If you run v0.1.1-alpha.5, choose Updates twice:** install the signed [v0.1.1-alpha.6 bridge](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.1-alpha.6), restart, then install [v0.1.4](https://github.com/crdffrance/KyberVault/releases/tag/v0.1.4). The old alpha.5 updater cannot recognize beta or stable tags directly. Manual installation of v0.1.4 remains an alternative. Protected `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, and `vX.Y.Z` tags publish alpha, beta, and stable versions respectively.
 
-| System | `v0.1.3` asset |
+| System | `v0.1.4` asset |
 |---|---|
-| Windows 11 x64 | `KyberVault-v0.1.3-windows-amd64.exe` |
-| macOS 15+, Intel | `KyberVault-v0.1.3-macos-amd64-unsigned.tar.gz` |
-| macOS 15+, Apple Silicon | `KyberVault-v0.1.3-macos-arm64-unsigned.tar.gz` |
-| Ubuntu 24.04 x64 | `KyberVault-v0.1.3-linux-amd64.deb` or `.tar.gz` |
+| Windows 11 x64 | `KyberVault-v0.1.4-windows-amd64.exe` |
+| macOS 15+, Intel | `KyberVault-v0.1.4-macos-amd64-unsigned.tar.gz` |
+| macOS 15+, Apple Silicon | `KyberVault-v0.1.4-macos-arm64-unsigned.tar.gz` |
+| Ubuntu 24.04 x64 | `KyberVault-v0.1.4-linux-amd64.deb` or `.tar.gz` |
 
 These builds are **not signed with Windows or Apple developer certificates**, and macOS builds are **not notarized**. Their macOS app bundles have internally valid ad-hoc signatures, but Gatekeeper still requires a deliberate user override. Verify the SHA-256 checksums and [build provenance and installation guidance](packaging/README.md) before use.
 
@@ -29,13 +29,13 @@ If an older build shows **`update check failed: release list exceeds its size li
 
 ## Screenshots
 
-These captures are rendered from the current interface with sample files, a sample key, and a `v0.1.2` version label. The packaged release displays its own build number too.
+These v0.1.4 screenshots use sample files, keys and transfer figures. The speeds are illustrative.
 
 **One workspace for files, folders, and encrypted archives.**
 
 ![CRDF KyberVault welcome screen with the version, Updates, Settings and About buttons, and file and folder selection](docs/screenshots/home-en.png)
 
-**Settings let you choose the interface language, appearance, and signed update channel, and control startup checks.**
+**Choose your language, appearance, notifications and update channel in Settings.**
 
 ![CRDF KyberVault Settings dialog with language, appearance, Stable update channel and the default-enabled startup update checkbox](docs/screenshots/settings-en.png)
 
@@ -43,9 +43,9 @@ These captures are rendered from the current interface with sample files, a samp
 
 ![CRDF KyberVault encrypting a file and folder with a post-quantum key, Parano mode and vault-size rounding](docs/screenshots/encrypt-parano-en.png)
 
-**Ultra Parano adds a third cipher family; optional compression, split parts, and error correction are visible below.**
+**Archive options let you randomize the vault name, compress the contents, split the vault and add recovery data.**
 
-![CRDF KyberVault showing the Ultra Parano option and the automatic archive destination](docs/screenshots/encrypt-ultra-en.png)
+![Archive options with a randomized name and split Ultra Parano vault](docs/screenshots/encrypt-ultra-en.png)
 
 **A single file keeps its name in the suggested vault path; passphrase mode offers both cascades and an optional keyfile.**
 
@@ -55,6 +55,15 @@ These captures are rendered from the current interface with sample files, a samp
 
 ![CRDF KyberVault showing the decryption form and unsigned-vault confirmation for an encrypted archive](docs/screenshots/decrypt-en.png)
 
+<details>
+<summary>See the dark mode completion summary and a sample diagnostic report</summary>
+
+![Encryption summary with elapsed time, average throughput, vault size and net savings](docs/screenshots/completion-en.png)
+
+![Local disk space diagnostic preview before export](docs/screenshots/diagnostic-en.png)
+
+</details>
+
 ## Use KyberVault
 
 Drop files and folders into the window or select them with the file pickers. CRDF KyberVault offers **Encrypt** for a batch of files or folders and **Decrypt** when it recognizes a vault. Archive creation is automatic: files, folders, and binary executables are combined into one encrypted vault without a separate archive switch. The vault preserves the directory structure and empty folders. On Unix systems, restored executables retain an owner-only execute permission. Symlinks and special files are not included.
@@ -62,6 +71,18 @@ Drop files and folders into the window or select them with the file pickers. CRD
 With one selected item, the suggested vault name follows that file or folder: `report.pdf` becomes `report.pdf.tar.age`, `report.pdf.tar.age.pgp` in Parano mode, or `report.pdf.tar.age.pgp.ascon` in Ultra Parano mode. Multiple items use `Archive` as the suggested name. You can edit the destination before encryption. The current version appears in the window header; click **About** there for the full version and build number. The same dialog is available from **Help → About KyberVault** in the menu bar. Open **Settings** in the header or **Settings → Preferences** in the menu bar to choose English or French, follow the system light/dark appearance or override it, choose the signed update channel, and control the startup update check. Changes are saved for the next launch.
 
 During encryption, decryption, and generation of recovery data, the status area shows processed data, progress, transfer speed and an estimated time left. The final integrity check is shown separately because its duration cannot be predicted from the byte count.
+
+### New in v0.1.4
+
+- **Vault name** — Enable **Archive options → Random vault name** to hide the original name. The extension and approximate size remain visible. Original names are preserved inside the vault. Uncheck the option to restore the suggested name or use **Edit** to enter a custom one. It stays enabled for the session and generates a new name after you clear the selection.
+- **Clipboard** — When you use a passphrase **Copy** button, KyberVault tries to clear the active text after 30 seconds or on normal window close if it still matches. Copying again restarts the timer. Public keys, manual copies from a field and clipboard history are outside this mechanism.
+- **Progress** — The Windows taskbar and macOS Dock also show progress when the percentage is known. A successful operation shows elapsed time, average input rate over the entire operation and output size. Net savings, when shown, compare the complete vault including padding and recovery data against the source bytes.
+- **Notifications** — Enabled by default, these report successful or failed encryption and decryption without file names. You can turn them off in **Settings**. Your system may ask for permission or limit delivery.
+- **Shortcuts** — Open a file with `Ctrl+O`, add a folder with `Ctrl+Shift+O` and open preferences with `Ctrl+,`. On macOS, use `⌘` in place of `Ctrl`.
+- **Disk space** — KyberVault estimates a minimum on the destination volume before encryption, then checks space for recovery data and for each file during restoration. Compressed data can require considerably more than the minimum. The check cannot reserve space and some volumes cannot report available bytes.
+- **Local diagnostics** — After a failure, choose **Diagnostics…**, review the preview and select **Export…** to choose a folder. The JSON file contains version, system, architecture, operation, phase, error category and sometimes a progress percentage. It excludes names, paths, raw messages and secrets. Nothing is sent automatically.
+
+### Protection modes
 
 | Protection | Cascade | What you need to open the vault | Format |
 |---|---|---|---|
@@ -108,14 +129,14 @@ The threat model covers copying and tampering with the vault. The device, its ac
 
 ## Develop
 
-With Go 1.27.4 and the C toolchain for Fyne installed for your platform, run the tests and launch the app from the repository root. [Fyne prerequisites](https://docs.fyne.io/started/quick/)
+With Go 1.27.5 and the C toolchain for Fyne installed for your platform, run the tests and launch the app from the repository root. [Fyne prerequisites](https://docs.fyne.io/started/quick/)
 
 ```sh
 go test -mod=readonly ./...
 go run -mod=readonly ./cmd/kybervault
 ```
 
-The engine and interface can be tested independently. The `docscreenshot` test renders all twelve documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
+The engine and interface can be tested independently. The `docscreenshot` test renders all sixteen documentation captures from the real Fyne interface with sample data; on pull requests, Linux CI uploads them as the `documentation-screenshots` artifact for review. The release guide covers native packages, signing, and attestations. [Build and release guide](packaging/README.md)
 
 Every pull request and push to `main` runs uncached encryption/decryption tests on Windows, macOS Intel, macOS Apple Silicon, and Linux. The end-to-end tests cover all six protection and cascade combinations with mixed files, folders, empty and binary files, executable permissions, and size padding. Additional scenarios reject incorrect credentials, altered ciphertext, cancellation, and existing destinations; they also restore a signed Parano vault through its recovery key. Linux runs the suite under the race detector, and a weekly job fuzzes archive paths and encrypted headers. [CI workflow](.github/workflows/ci.yml) · [Fuzz workflow](.github/workflows/fuzz.yml)
 

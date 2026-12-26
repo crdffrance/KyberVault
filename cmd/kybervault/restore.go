@@ -345,7 +345,7 @@ func (r *restoreView) submitRestore() {
 		req.IdentityFile = r.key
 		req.IdentityPassphrase = r.keyPassphrase.Text
 	}
-	r.desktop.start(
+	r.desktop.start(restoreJob,
 		r.desktop.t("Ouverture du coffre…", "Opening the vault…"),
 		func(ctx context.Context, progress func(vault.Progress)) error {
 			return vault.Decrypt(ctx, req, progress)
